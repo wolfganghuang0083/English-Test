@@ -168,6 +168,42 @@ dialog:not([open]){display:none}
 .errbox{border-color:var(--danger)}
 .errbox h2{font-size:16px; margin-bottom:4px}
 .tips{margin:8px 0 0; padding-left:1.2em; font-size:14px; color:var(--ink-2)}
+/* 第一名卡片底下：目錄資料的那一列、顏色 */
+.facts{grid-column:1 / -1; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; align-items:center; gap:10px; height:55px}
+.facts .txt{flex:1; min-width:0; font-size:13px; line-height:1.35; color:var(--ink-2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}
+.facts .btn{flex:none}
+.colors,.market{grid-column:1 / -1; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.colors .lbl,.market .lbl{font-size:13px; color:var(--ink-2); width:100%}
+.colors-note,.market-note{grid-column:1 / -1; margin-top:0}
+.info .row{display:flex; flex-wrap:wrap; gap:8px}
+/* 詳細資料視窗 */
+.info-slot{height:44px; display:grid; align-items:center}
+.info-slot[hidden]{display:none}
+.info-slot .btn{width:100%; justify-content:center}
+.info{display:grid; gap:10px}
+.info .meta{display:flex; flex-wrap:wrap; gap:6px}
+.info h3{font-size:15px; margin-top:6px}
+.info h3:focus{outline:none}
+.plist,.slist{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.plist li{display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:10px; align-items:center}
+.plist .nm{font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere}
+.plist .sub{font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
+.cnt{all:unset; box-sizing:border-box; cursor:pointer; min-width:56px; height:44px; padding:0 8px; display:grid; place-items:center; border:1px solid var(--field-line); border-radius:10px;
+  background:var(--surface); color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap}
+.cnt.done{background:var(--accent); color:var(--accent-ink); border-color:transparent}
+.cnt:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.slist li{font-size:14px; line-height:1.5; overflow-wrap:anywhere; min-height:32px}
+.slist a,.info .help a{color:var(--accent)}
+.slist a{display:inline-block; padding:5px 0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+/* 相似度偏低的候選 */
+.more{margin-top:14px}
+.more-toggle{width:100%; justify-content:center}
+.more .alts{margin-top:10px}
+.tabs{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px}
+.tab{all:unset; box-sizing:border-box; cursor:pointer; min-height:44px; padding:0 14px; display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px;
+  background:var(--surface); color:var(--ink); font-size:14px; font-weight:600; white-space:nowrap}
+.tab[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink); border-color:transparent}
+.tab:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
 
 /* collection */
 .toolbar{display:grid; gap:10px; margin-bottom:12px}
@@ -245,6 +281,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .dlg{padding:18px; display:grid; gap:14px}
 .dlg h2{font-size:18px}
 .dlg-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.dlg-head h2{min-width:0; overflow-wrap:anywhere}
+.dlg-head .btn{flex:none}
 .field{display:grid; gap:4px}
 .field label{font-size:14px; font-weight:600}
 .field input,.field select,.field textarea{
@@ -399,7 +437,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button class="btn danger" type="button" data-act="item-delete" id="btnItemDelete">從收藏移除</button>
       <button class="btn primary" type="submit">儲存</button>
     </div>
+    <div class="info-slot" id="iInfo" hidden></div>
   </form>
+</dialog>
+
+<dialog id="dlgInfo" aria-labelledby="infoTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="infoTitle"></h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
+    <div class="info" id="infoBody"></div>
+    <div class="dlg-foot"><span></span><button class="btn" type="button" data-act="close-dlg">關閉</button></div>
+  </div>
 </dialog>
 
 <!-- 匯出／匯入 -->
@@ -461,7 +508,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="about">
       <p>照片會上傳到 <a href="https://brickognize.com/" target="_blank" rel="noopener noreferrer">Brickognize</a> 進行辨識。依它的服務條款，上傳的照片它可以保存與使用（包含用來改進模型），請不要上傳含有個人資訊的照片。</p>
       <p>收藏、掃描紀錄與設定只存在這台裝置的瀏覽器裡。</p>
-      <p>能認出哪些款式由 Brickognize 的資料庫決定，剛上市的新品可能要等它更新。價格請以 BrickLink 價格指南為準。</p>
+      <p>能認出哪些款式由 Brickognize 的資料庫決定，剛上市的新品可能要等它更新。</p>
+      <p>這個網頁不會自己顯示行情數字：成交價的資料在 BrickLink，沒有開放給這類網頁直接取用。所以結果底下附的是查價連結：BrickLink 的成交價，以及蝦皮、露天、Yahoo 拍賣的搜尋。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
     </div>
   </form>
@@ -481,6 +529,9 @@ const LOCAL_MAX = 2048;         // 手機上保留的照片長邊（框選時才
 const UPLOAD_MAX = 1024;        // 上傳用的長邊；辨識服務本來就會縮到這個大小
 const HISTORY_MAX = 30;
 const MAX_ITEMS = 8;            // 每次辨識最多保留幾個候選（畫面、朗讀、紀錄都用同一個數字）
+const FETCH_MAX = 30;           // 一次向辨識服務要幾個候選（含相似度低的）
+const MIN_SIM = 0.25;           // 低於這個相似度的不要
+const STRONG = 0.5;             // 這個分數以上才算「可能的結果」，以下只列在「更多相近的項目」供比對
 const TIMEOUT_MS = 30000;
 const MODES = {
   auto: { label: '自動', path: '/predict/' },
@@ -654,6 +705,33 @@ function catalogUrl(it) {
   try { return 'https://www.bricklink.com/v2/catalog/catalogitem.page?' + code + '=' + encodeURIComponent(it.id); } catch (e) { return ''; }
 }
 function priceUrl(it) { const u = catalogUrl(it); return u ? u.split('#')[0] + '#T=P' : ''; }
+/* 行情：成交價的資料在 BrickLink，這個網頁拿不到數字，所以給的是查價的捷徑。
+   人偶和套組另外附上台灣賣場的搜尋（賣家多半會把編號寫在標題裡）；零件在賣場很少用編號上架，就不附了 */
+const SHOPS = [['蝦皮', 'https://shopee.tw/search?keyword='], ['露天', 'https://www.ruten.com.tw/find/?q='], ['Yahoo 拍賣', 'https://tw.bid.yahoo.com/search/auction/product?p=']];
+function marketLinks(it) {
+  const out = [], pu = priceUrl(it);
+  if (pu) out.push({ label: 'BrickLink 成交價', url: pu });
+  if (it.type === 'fig' || it.type === 'set') {
+    const no = it.type === 'set' ? it.id.replace(/-\d{1,2}$/, '') : it.id;
+    let kw = '';
+    try { kw = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(no) ? encodeURIComponent('LEGO ' + no) : ''; } catch (e) {}
+    if (kw) SHOPS.forEach(sh => out.push({ label: sh[0], url: sh[1] + kw }));
+  }
+  return out;
+}
+const MARKET_TIP = { bl: 'BrickLink 是全球近 6 個月的成交價，分全新和二手', tw: '蝦皮、露天、Yahoo 是台灣賣家現在的開價' };
+function marketNote(list, owned) {
+  const bl = list.some(x => x.label.indexOf('BrickLink') === 0), tw = list.length > (bl ? 1 : 0);
+  return [bl ? MARKET_TIP.bl : '', tw ? MARKET_TIP.tw : ''].filter(Boolean).join('；') + '。' + (owned ? '查到之後按上面的「填單價、新舊與備註」記下來。' : '');
+}
+function marketBtns(list) {
+  return list.map(x => '<a class="btn small" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + x.label + ' ↗</a>').join('');
+}
+// 結果卡片上的「查行情」：內容只跟這一筆是什麼有關，不用等任何查詢，所以高度一開始就定了
+function marketHtml(it, owned) {
+  const list = marketLinks(it);
+  return list.length ? '<div class="market"><span class="lbl">查行情</span>' + marketBtns(list) + '</div><p class="note market-note">' + marketNote(list, owned) + '</p>' : '';
+}
 function thumbHtml(img, cls, lazy) {
   return img
     ? '<span class="' + cls + '"><img src="' + esc(img) + '" alt=""' + (lazy ? ' loading="lazy"' : '') + ' referrerpolicy="no-referrer"></span>'
@@ -761,9 +839,13 @@ function keepFocus(fn) {
     sel = '[data-act="' + q(a.dataset.act) + '"]';
     if (a.dataset.key != null) sel += '[data-key="' + q(a.dataset.key) + '"]';
     if (a.dataset.i != null) sel += '[data-i="' + q(a.dataset.i) + '"]';
-  }
+  } else if (a && a.id && /^[A-Za-z][\w-]*$/.test(a.id)) sel = '#' + a.id;                 // 結果的標題（#resHead）
+  else if (a && a.tagName === 'A' && a.getAttribute('href')) sel = 'a[href="' + q(a.getAttribute('href')) + '"]';
+  // 焦點在結果區的標題或連結上（不是按鈕）：重畫後找不回原本那個，就放回結果標題，不要掉到 <body>
+  const plain = !!a && a !== document.body && !(a.dataset && a.dataset.act) && $('#results').contains(a);
   fn();
   if (sel && !a.isConnected) { const n = $('main ' + sel); if (n && !n.disabled) n.focus({ preventScroll: true }); }
+  if (plain && !a.isConnected && (!document.activeElement || document.activeElement === document.body)) { const h = $('#resHead'); if (h) h.focus({ preventScroll: true }); }
 }
 // LINE、Facebook、Instagram 等 App 的內建瀏覽器（尤其 Android）多半存不了下載檔，而且網頁無從得知有沒有存成功
 const IN_APP = /; wv\)|\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger/i.test(navigator.userAgent);
@@ -894,7 +976,9 @@ function apiBase() { return String(settings.api || DEFAULT_API).replace(/\/+$/, 
 async function recognize(blob, mode, signal) {
   const fd = new FormData();
   fd.append('query_image', blob, 'scan.jpg');
-  const res = await fetch(apiBase() + MODES[mode].path, {
+  // 顏色只有「自動」和「零件」兩種辨識支援
+  const res = await fetch(apiBase() + MODES[mode].path + '?top_k_items=' + FETCH_MAX + '&min_similarity_items=' + MIN_SIM +
+    (mode === 'auto' || mode === 'part' ? '&predict_color=true&top_k_colors=3' : ''), {
     method: 'POST', body: fd, headers: { accept: 'application/json' },
     mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal
   });
@@ -902,12 +986,16 @@ async function recognize(blob, mode, signal) {
   return res.json();
 }
 function normalizeResponse(d) {
-  const items = (d && Array.isArray(d.items) ? d.items : []).slice(0, MAX_ITEMS).map(it => {
+  const seen = {};
+  const all = (d && Array.isArray(d.items) ? d.items : []).slice(0, FETCH_MAX).map(it => {
     if (!it || typeof it !== 'object') return null;
     const sites = Array.isArray(it.external_sites) ? it.external_sites : [];
     const bl = sites.find(s => s && typeof s === 'object' && blUrl(s.url));
     return cleanItem({ id: it.id, name: it.name, category: it.category, img: it.img_url, type: it.type, score: it.score, url: bl && bl.url });
-  }).filter(Boolean);
+  }).filter(it => { if (!it) return false; const k = it.type + ':' + it.id; if (own(seen, k)) return false; seen[k] = 1; return true; });
+  // 夠像的（最多 MAX_ITEMS 個）是「結果」；其餘是相似度偏低的候選，另外列出來供比對
+  const items = all.filter(it => it.score == null || it.score >= STRONG).slice(0, MAX_ITEMS);
+  const more = all.filter(it => items.indexOf(it) < 0);
   const b = d && d.bounding_box;
   let bbox = null;
   if (b && b.image_width > 0 && b.image_height > 0 && b.right > b.left && b.lower > b.upper) {
@@ -915,7 +1003,14 @@ function normalizeResponse(d) {
     const x = c(b.left / b.image_width), y = c(b.upper / b.image_height);
     bbox = { x, y, w: c(b.right / b.image_width) - x, h: c(b.lower / b.image_height) - y };
   }
-  return { items, bbox };
+  // 顏色代碼是 BrickLink 的顏色代碼
+  const colors = (d && Array.isArray(d.colors) ? d.colors : []).slice(0, 10).map(c => {
+    if (!c || typeof c !== 'object') return null;
+    const id = String(c.id == null ? '' : c.id), name = line(c.name, 60);
+    if (!/^\d{1,4}$/.test(id) || !name) return null;
+    return { id, name, score: typeof c.score === 'number' && isFinite(c.score) ? Math.max(0, Math.min(1, c.score)) : null };
+  }).filter(Boolean).slice(0, 3);
+  return { items, more, colors, bbox };
 }
 function scanErrorText(e) {
   if (e && e.name === 'AbortError') return '等太久沒有回應。請確認網路後再試一次。';
@@ -934,7 +1029,7 @@ async function runScan() {
   const ctl = new AbortController(); scanAbort = ctl;
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   c.mode = settings.mode;
-  c.status = 'loading'; c.items = []; c.bbox = null; c.error = '';
+  c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = '';
   renderScan(); announce('辨識中');
   try {
     const f = c.full, r = c.crop || { x: 0, y: 0, w: 1, h: 1 };
@@ -942,7 +1037,9 @@ async function runScan() {
     const blob = await canvasBlob(src);
     const out = normalizeResponse(await recognize(blob, c.mode, ctl.signal));
     if (seq !== scanSeq) return;
-    c.items = out.items;
+    c.items = out.items; c.more = out.more; c.colors = out.colors;
+    c.moreOpen = !out.items.length && out.more.length > 0;      // 沒有夠像的結果時，直接把候選攤開
+    c.moreTab = 'all';
     c.bbox = out.bbox && { x: r.x + out.bbox.x * r.w, y: r.y + out.bbox.y * r.h, w: out.bbox.w * r.w, h: out.bbox.h * r.h };
     c.status = 'done'; c.at = Date.now();
     pushHistory(c, src);
@@ -952,9 +1049,10 @@ async function runScan() {
   } finally { clearTimeout(timer); }
   if (seq !== scanSeq || current !== c) return;
   renderScan();
+  lookUpFig(c);
   if (view === 'history') renderHistory();
   if (c.status === 'error') announce('這次沒掃成功。' + c.error);
-  else if (!c.items.length) announce('找不到符合的項目');
+  else if (!c.items.length) announce('找不到符合的項目' + (c.more.length ? '。另外列出 ' + c.more.length + ' 個相似度偏低的候選' : ''));
   else announce('找到 ' + c.items.length + ' 個可能的結果，最可能是 ' + c.items[0].name + (c.items[0].score != null ? '，相似度 ' + Math.round(c.items[0].score * 100) + '%' : ''));
   if (view === 'scan') focusIfLost($('#resHead'));
 }
@@ -968,7 +1066,7 @@ function startScan(canvas) {
   stopCamera();
   dropCurrent();
   $('#camMsg').hidden = true;
-  const c = current = { full: canvas, url: '', crop: null, mode: settings.mode, status: 'loading', items: [], bbox: null, error: '' };
+  const c = current = { full: canvas, url: '', crop: null, mode: settings.mode, status: 'loading', items: [], more: [], colors: [], bbox: null, error: '' };
   $('#shotImg').removeAttribute('src');
   canvas.toBlob(b => {
     if (!b || current !== c) return;
@@ -996,6 +1094,183 @@ function pushHistory(c, src) {
   history_.unshift({ at: c.at, mode: c.mode, thumb: thumb.length < 90000 ? thumb : '', items: c.items.slice(0, MAX_ITEMS) });
   history_ = history_.slice(0, HISTORY_MAX);
   saveHistory();
+}
+
+/* ===================== 目錄資料（年份、主題、套組、零件清單） ===================== */
+// data/ 底下的檔案由 tools/build_catalog.py 從 Rebrickable 的公開資料產生。沒有這些檔案時，相關功能整個不出現。
+let catalog = null;                        // data/meta.json 的內容；null = 沒有目錄（或還沒讀到）
+const figFiles = Object.create(null);      // 檔名 → Promise（檔案內容；null = 沒有這個檔；undefined = 沒連上）
+const figKnown = Object.create(null);      // 人偶編號 → 整理過的資料；null = 目錄裡沒有
+// 一個檔放 250 個號碼；規則要和 tools/build_catalog.py 的 shard_of() 一樣
+function figShard(id) {
+  const m = /^([a-z]+)(\d{0,6})/.exec(id);
+  return m ? m[1].slice(0, 8) + '-' + Math.floor((m[2] ? parseInt(m[2], 10) : 0) / 250) : '_-0';
+}
+function cleanFig(id, f, d) {
+  if (!f || typeof f !== 'object') return null;
+  const colors = d.colors && typeof d.colors === 'object' ? d.colors : {}, names = d.parts && typeof d.parts === 'object' ? d.parts : {};
+  const year = v => { const y = Math.round(num(v)); return y >= 1949 && y <= 2100 ? y : 0; };
+  const seen = Object.create(null);
+  const parts = (Array.isArray(f.parts) ? f.parts : []).slice(0, 100).map(p => {
+    if (!Array.isArray(p)) return null;
+    const pn = line(p[0], 40), cid = line(p[1], 8), q = Math.round(num(p[2])), key = pn + '|' + cid;
+    if (!pn || seen[key]) return null;
+    seen[key] = 1;
+    const path = typeof p[3] === 'string' && /^[A-Za-z0-9._\/-]{1,200}$/.test(p[3]) && p[3].indexOf('..') < 0 ? p[3] : '';
+    return {
+      key, num: pn, name: line(own(names, pn) ? names[pn] : '', 120) || pn, color: line(own(colors, cid) ? colors[cid] : '', 60),
+      qty: isFinite(q) ? Math.max(1, Math.min(999, q)) : 1, img: path ? imgUrl('https://cdn.rebrickable.com/media/' + path) : ''
+    };
+  }).filter(Boolean);
+  const sets = (Array.isArray(f.sets) ? f.sets : []).slice(0, 40).map(st => {
+    if (!Array.isArray(st)) return null;
+    const sn = line(st[0], 30), q = Math.round(num(st[3]));
+    return sn ? { num: sn, name: line(st[1], 120), year: year(st[2]), qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1 } : null;
+  }).filter(Boolean);
+  const ns = Math.round(num(f.nsets));
+  return {
+    id, year: year(f.year), theme: line(f.theme, 120), parts, sets,
+    nsets: isFinite(ns) && ns > sets.length ? Math.min(99999, ns) : sets.length,
+    rb: typeof f.rb === 'string' && /^fig-\d{1,8}$/.test(f.rb) ? f.rb : ''
+  };
+}
+// 查一款人偶的目錄資料。查不到回傳 null；沒連上時不記結果，下次再試
+function loadFig(id) {
+  const key = String(id).toLowerCase();
+  if (key in figKnown) return Promise.resolve(figKnown[key]);
+  if (!catalog) return Promise.resolve(null);
+  if (!/^[a-z0-9][a-z0-9._-]{0,39}$/.test(key)) { figKnown[key] = null; return Promise.resolve(null); }      // 這種編號目錄裡不會有，不是沒連上
+  const sh = figShard(key);
+  if (!(sh in figFiles)) {
+    figFiles[sh] = fetch('data/fig/' + sh + '.json', { credentials: 'omit' })
+      .then(r => { if (r.ok) return r.json(); if (r.status === 404) return null; throw new Error('http'); })
+      .catch(() => { delete figFiles[sh]; return undefined; });
+  }
+  return figFiles[sh].then(d => {
+    if (d === undefined) return null;
+    let f = null;
+    try { if (d && typeof d === 'object' && d.figs && typeof d.figs === 'object' && own(d.figs, key)) f = cleanFig(key, d.figs[key], d); } catch (e) {}
+    figKnown[key] = f;
+    return f;
+  });
+}
+const catalogReady = (location.protocol === 'http:' || location.protocol === 'https:'
+  ? fetch('data/meta.json', { credentials: 'omit' }).then(r => r.ok ? r.json() : null).catch(() => null)
+  : Promise.resolve(null)
+).then(m => {
+  if (!m || typeof m !== 'object' || !(num(m.figs) > 0)) return;
+  catalog = { updated: /^\d{4}-\d{2}-\d{2}$/.test(m.updated) ? m.updated : '' };
+  // 目錄比第一次掃描還晚到時才需要補畫；畫面會多出一列，所以這一瞬間不收點擊
+  if (current && current.status === 'done') { if (!cropping) { guardTaps(); renderResults(); } lookUpFig(current); }
+});
+// 掃描完成（或打開一筆紀錄）之後，查第一名的目錄資料，查到了再重畫
+function lookUpFig(c, retry) {
+  const top = c.status === 'done' && c.items[0];
+  if (!catalog || !top || top.type !== 'fig') return;
+  const key = top.id.toLowerCase();
+  if (key in figKnown) return;
+  c.figError = false;
+  loadFig(key).then(() => {
+    const t = c.status === 'done' && c.items[0];
+    if (!t || t.type !== 'fig' || t.id.toLowerCase() !== key) return;      // 這個結果已經被重掃換掉了，不能動到新結果的狀態
+    c.figError = !(key in figKnown);                  // 沒連上：畫面上給一顆「再試一次」
+    if (current !== c || cropping) return;
+    // 只換那一列：整塊重畫會把焦點從標題或連結上丟掉。按了「再試一次」的人還停在原地時，才把焦點交給換上來的按鈕
+    const row = $('#results .facts'), a = document.activeElement;
+    if (!row) { renderResults(); return; }
+    const back = row.contains(a) || (retry && (a === document.body || a === $('#resHead')));
+    row.outerHTML = factsHtml(c, t);
+    if (back) { const b = $('.facts [data-act="info"]') || $('.facts [data-act="info-retry"]'); if (b) b.focus({ preventScroll: true }); else focusIfLost('#resHead'); }
+  });
+}
+
+/* 零件清單的進度：{ 人偶編號: { 零件|顏色: 已有幾個 } } */
+function loadBuild() {
+  const src = store.get('build', null), out = Object.create(null);
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  Object.keys(src).slice(-300).forEach(id => {
+    const k = line(id, 60), m = src[id], o = Object.create(null);
+    if (!k || !m || typeof m !== 'object' || Array.isArray(m)) return;
+    Object.keys(m).slice(0, 100).forEach(pk => {
+      const key = line(pk, 60), n = Math.round(num(m[pk]));
+      if (key && isFinite(n) && n > 0) o[key] = Math.min(999, n);
+    });
+    if (Object.keys(o).length) out[k] = o;
+  });
+  return out;
+}
+let build = loadBuild();
+function haveOf(fig, part) { const m = build[fig.id]; return Math.min(part.qty, (m && m[part.key]) || 0); }
+function buildCount(fig) {
+  let have = 0, need = 0;
+  fig.parts.forEach(pt => { need += pt.qty; have += haveOf(fig, pt); });
+  return { have, need };
+}
+function setHave(fig, part, n) {
+  const m = build[fig.id] || Object.create(null);
+  if (n > 0) m[part.key] = Math.min(part.qty, n); else delete m[part.key];
+  delete build[fig.id];                              // 重新放到最後面：存太多款時，先丟最久沒動的
+  if (Object.keys(m).length) build[fig.id] = m;
+  const keys = Object.keys(build);
+  if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => { delete build[k]; });
+  return (buildSaved = store.set('build', build));
+}
+let buildSaved = true;      // 上一次寫入零件清單進度有沒有成功
+const PARTS_TIP = '拼出這一款需要的零件。手邊有的就按右邊的數字；進度只記在這台裝置上。';
+
+/* 詳細資料視窗 */
+let infoFig = null, infoItem = null;
+function factsText(fig) {
+  return [fig.year ? fig.year + ' 年' : '', fig.nsets ? '出現在 ' + fig.nsets + ' 個套組' : '', fig.theme].filter(Boolean).join('・');      // 主題最長，放最後：放不下時被截掉的是它
+}
+function openInfo(item, fig) {
+  infoFig = fig; infoItem = item;
+  $('#infoTitle').textContent = item.name;
+  drawInfo();
+  if (openDialog($('#dlgInfo'))) $('#dlgInfo').scrollTop = 0;
+}
+function drawInfo() {
+  const f = infoFig, it = infoItem; if (!f || !it) return;
+  const ml = marketLinks(it), bc = buildCount(f);
+  let h = '<div class="meta"><span class="tag id">' + esc(it.id) + '</span>' + (f.year ? '<span class="tag">' + f.year + ' 年</span>' : '') +
+    (f.theme ? '<span class="tag">' + esc(f.theme) + '</span>' : '') + '</div>';
+  if (f.parts.length) {
+    h += '<h3 id="infoParts" tabindex="-1">零件清單（已有 ' + bc.have + '／' + bc.need + '）</h3>' +
+      // 存不進去時把說明換成警告：兩段文字疊在同一格（警告比較短），這一段的高度不變，底下的按鈕才不會在手指底下移位
+      (buildSaved ? '<p class="help">' + PARTS_TIP + '</p>' : '<p class="help" style="display:grid"><span style="grid-area:1 / 1;visibility:hidden">' + PARTS_TIP + '</span>' +
+        '<span role="alert" style="grid-area:1 / 1;color:var(--danger);font-weight:600">進度沒有存成功：儲存空間滿了或被停用，關掉網頁後會消失。</span></p>') + '<ul class="plist">';
+    f.parts.forEach((pt, i) => {
+      const n = haveOf(f, pt), nm = pt.name + (pt.color ? '（' + pt.color + '）' : '');
+      h += '<li>' + thumbHtml(pt.img, 'thumb sm', true) + '<div><div class="nm">' + esc(pt.name) + '</div><div class="sub">' +
+        (pt.color ? esc(pt.color) + '・' : '') + esc(pt.num) + '</div></div>' +
+        '<button class="cnt' + (n >= pt.qty ? ' done' : '') + '" type="button" data-act="part-have" data-i="' + i + '" aria-label="' + esc(nm) + '：已有 ' + n + ' 個，需要 ' + pt.qty + ' 個。' +
+        (n >= pt.qty ? '按一下歸零' : '按一下加 1 個') + '">' + n + '／' + pt.qty + '</button></li>';
+    });
+    h += '</ul><div class="row"><button class="btn small" type="button" data-act="part-all"' + (bc.have >= bc.need ? ' disabled' : '') + '>全部都有</button>' +
+      '<button class="btn small" type="button" data-act="part-none"' + (bc.have ? '' : ' disabled') + '>全部歸零</button></div>';
+  }
+  if (f.sets.length) {
+    h += '<h3>出現在這些套組（' + f.nsets + '）</h3><ul class="slist">';
+    f.sets.forEach(st => {
+      const u = catalogUrl({ type: 'set', id: st.num });
+      h += '<li>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(st.num) + ' ↗</a>' : esc(st.num)) +
+        (st.name ? '　' + esc(st.name) : '') + (st.year ? '（' + st.year + '）' : '') + (st.qty > 1 ? '・內含 ' + st.qty + ' 個' : '') + '</li>';
+    });
+    h += '</ul>' + (f.nsets > f.sets.length ? '<p class="help">另外還有 ' + (f.nsets - f.sets.length) + ' 個套組沒有列出。</p>' : '');
+  }
+  if (!f.parts.length && !f.sets.length) h += '<p class="help">目錄裡沒有這一款的零件和套組資料。</p>';
+  if (ml.length) h += '<h3>查行情</h3><div class="row">' + marketBtns(ml) + '</div><p class="help">' + marketNote(ml, false) + '</p>';
+  h += '<p class="help">年份、套組和零件資料來自 ' + (f.rb ? '<a href="https://rebrickable.com/minifigs/' + esc(f.rb) + '/" target="_blank" rel="noopener noreferrer">Rebrickable ↗</a>' : 'Rebrickable') +
+    (catalog && catalog.updated ? '（' + catalog.updated + ' 的版本）' : '') + '，不含價格。</p>';
+  $('#infoBody').innerHTML = h;
+}
+function infoRedraw(focusSel) {
+  const d = $('#dlgInfo'), y = d.scrollTop;
+  drawInfo();
+  d.scrollTop = y;
+  const el = focusSel && $(focusSel, d);
+  if (el && !el.disabled) el.focus({ preventScroll: true }); else { const t = $('#infoParts'); if (t) t.focus({ preventScroll: true }); }
+  if (view === 'scan' && current && !cropping) drawResults();      // 結果卡片上的「零件清單 x／y」也要跟著變
 }
 
 /* ===================== 掃描畫面 ===================== */
@@ -1028,6 +1303,60 @@ function placeBox(el, r) {
   el.style.left = (r.x * 100) + '%'; el.style.top = (r.y * 100) + '%';
   el.style.width = (r.w * 100) + '%'; el.style.height = (r.h * 100) + '%';
 }
+// 候選清單的一列（「其他可能」和「更多相近的項目」共用）
+function altRow(it, act, i) {
+  const u = catalogUrl(it), m = owned(it);
+  return '<li class="card alt">' + thumbHtml(it.img, 'thumb sm', act === 'add-more') + '<div><div class="nm">' +
+    (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(it.name) + '</a>' : esc(it.name)) +
+    '</div><div class="sub">' + esc(it.id) + '・' + TYPES[it.type].label + (it.score != null ? '・' + Math.round(it.score * 100) + '%' : '') + (m ? '・已有 ' + m : '') + '</div></div>' +
+    '<button class="btn small" type="button" data-act="' + act + '" data-i="' + i + '">' + (m ? '再加 1 個' : '加入收藏') +
+    '<span class="sr-only">：' + esc(it.name) + '</span></button></li>';
+}
+// 第一名是人偶時，卡片底下固定留一列放年份、主題和零件清單的入口；查詢前後高度不變，按鈕才不會在手指底下移位
+function factsHtml(c, top) {
+  if (!catalog || top.type !== 'fig') return '';
+  const key = top.id.toLowerCase(), f = key in figKnown ? figKnown[key] : undefined;
+  if (f === undefined && c.figError) return '<div class="facts"><span class="txt">讀不到年份和零件資料，可能是網路不穩。</span>' +
+    '<button class="btn small" type="button" data-act="info-retry">再試一次</button></div>';
+  if (f === undefined) return '<div class="facts"><span class="txt">查詢年份與零件清單…</span></div>';
+  if (!f) return '<div class="facts"><span class="txt">目錄裡還沒有這一款的年份和零件資料。</span></div>';
+  const bc = buildCount(f);
+  return '<div class="facts"><span class="txt">' + esc(factsText(f) || '有這一款的目錄資料') + '</span>' +
+    '<button class="btn small" type="button" data-act="info">' + (f.parts.length ? '零件清單 ' + bc.have + '／' + bc.need : '詳細資料') + '</button></div>';
+}
+// 第一名是零件時，列出照片估出來的顏色；點下去查那個顏色的行情
+function colorsHtml(c, top) {
+  const list = top.type === 'part' && c.colors ? c.colors : [], u = catalogUrl(top);
+  if (!list.length) return '';
+  return '<div class="colors"><span class="lbl">顏色可能是</span>' + list.map(k => {
+    const label = esc(k.name) + (k.score != null ? ' ' + Math.round(k.score * 100) + '%' : '');
+    return u ? '<a class="btn small" href="' + esc(u.split('#')[0] + (u.indexOf('?') >= 0 ? '&' : '?') + 'idColor=' + k.id + '#T=P&C=' + k.id) +
+      '" target="_blank" rel="noopener noreferrer">' + label + ' ↗<span class="sr-only">：查這個顏色的行情</span></a>' : '<span class="tag">' + label + '</span>';
+  }).join('') + '</div><p class="note colors-note">顏色是從照片估的，光線和背景都會影響。' + (u ? '點顏色可以查那個顏色的行情。' : '') + '</p>';
+}
+const MORE_TABS = [
+  ['all', '全部', () => true],
+  ['fig', '人偶', it => it.type === 'fig'],
+  ['torso', '上衣', it => it.type === 'part' && /torso/i.test(it.category + ' ' + it.name)],
+  ['part', '零件', it => it.type === 'part'],
+  ['set', '套組', it => it.type === 'set']
+];
+// 相似度偏低的候選：預設收起來，可以依類型篩選
+function moreHtml(c) {
+  const list = c.more || [];
+  if (!list.length) return '';
+  let h = '<div class="more"><button class="btn more-toggle" type="button" data-act="more-toggle" aria-expanded="' + (c.moreOpen ? 'true' : 'false') + '">' +
+    (c.moreOpen ? '收起' : '更多相近的項目') + '（' + list.length + '）</button>';
+  if (!c.moreOpen) return h + '</div>';
+  const tabs = MORE_TABS.map(t => ({ id: t[0], label: t[1], n: list.filter(t[2]).length, fn: t[2] })).filter(t => t.n > 0);
+  const cur = tabs.find(t => t.id === c.moreTab) || tabs[0];
+  h += '<p class="note">' + (list.every(it => it.score != null && it.score < STRONG) ? '相似度都低於 ' + Math.round(STRONG * 100) + '%，' : '排在前 ' + MAX_ITEMS + ' 名之後的候選，') + '多半不是同一款，只適合拿來比對圖片。</p>';
+  if (tabs.length > 2) h += '<div class="tabs" role="group" aria-label="依類型篩選">' + tabs.map(t =>
+    '<button class="tab" type="button" data-act="more-tab" data-i="' + t.id + '" aria-pressed="' + (t === cur ? 'true' : 'false') + '">' + t.label + ' ' + t.n + '</button>').join('') + '</div>';
+  h += '<ul class="alts">';
+  list.forEach((it, i) => { if (cur.fn(it)) h += altRow(it, 'add-more', i); });
+  return h + '</ul></div>';
+}
 function renderResults() { keepFocus(drawResults); }
 function drawResults() {
   const box = $('#results'), c = current;
@@ -1056,10 +1385,10 @@ function drawResults() {
     return;
   }
   if (!c.items.length) {
-    box.innerHTML = '<div class="card" style="margin-top:14px"><h2 id="resHead" tabindex="-1" style="font-size:16px">找不到符合的項目</h2>' + tips + '</div>' + tail;
+    box.innerHTML = '<div class="card" style="margin-top:14px"><h2 id="resHead" tabindex="-1" style="font-size:16px">找不到符合的項目</h2>' + tips + '</div>' + moreHtml(c) + tail;
     return;
   }
-  const top = c.items[0], next = c.items[1], ci = confInfo(top.score), pu = priceUrl(top), cu = catalogUrl(top), n = owned(top);
+  const top = c.items[0], next = c.items[1], ci = confInfo(top.score), cu = catalogUrl(top), n = owned(top);
   const close = next && top.score != null && next.score != null && top.score - next.score < 0.12;
   let h = '<h2 class="section-title" id="resHead" tabindex="-1">' + (c.fromHistory ? '當時的結果' : '最可能的結果') + '</h2><article class="card match">' +
     thumbHtml(top.img, 'thumb') + '<div><h2>' + esc(top.name) + '</h2><div class="meta">' +
@@ -1068,24 +1397,17 @@ function drawResults() {
     (ci ? '<div class="conf ' + ci.cls + '"><span class="txt"><b>' + ci.word + '</b>・相似度 ' + ci.pct + '%</span><div class="meter"><i style="width:' + ci.pct + '%"></i></div></div>' : '') +
     '</div><div class="row">' +
     '<button class="btn primary" type="button" data-act="add" data-i="0">' + (n ? '再加 1 個（已有 ' + n + '）' : '加入收藏') + '</button>' +
-    (pu ? '<a class="btn" href="' + esc(pu) + '" target="_blank" rel="noopener noreferrer">查行情 ↗</a>' : '') +
-    (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">看詳細資料 ↗</a>' : '') +
-    '</div></article>';
+    (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">' + (catalog && top.type === 'fig' ? '到 BrickLink 看 ↗' : '看詳細資料 ↗') + '</a>' : '') +
+    (n ? '<button class="btn" type="button" data-act="edit" data-key="' + esc(top.type + ':' + top.id) + '">填單價、新舊與備註</button>' : '') +
+    '</div>' + marketHtml(top, n > 0) + factsHtml(c, top) + colorsHtml(c, top) + '</article>';
   if (close) h += '<p class="note">第二名的分數很接近，常見於同一個角色的不同版本。請對照圖片確認是哪一款。</p>';
   if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。' + (live ? '可以試試：' : '') + '</p>' + tips;
   if (c.items.length > 1) {
     h += '<h2 class="section-title">其他可能</h2><ul class="alts">';
-    c.items.slice(1).forEach((it, k) => {
-      const u = catalogUrl(it), m = owned(it);
-      h += '<li class="card alt">' + thumbHtml(it.img, 'thumb sm') + '<div><div class="nm">' +
-        (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(it.name) + '</a>' : esc(it.name)) +
-        '</div><div class="sub">' + esc(it.id) + '・' + TYPES[it.type].label + (it.score != null ? '・' + Math.round(it.score * 100) + '%' : '') + (m ? '・已有 ' + m : '') + '</div></div>' +
-        '<button class="btn small" type="button" data-act="add" data-i="' + (k + 1) + '">' + (m ? '再加 1 個' : '加入收藏') +
-        '<span class="sr-only">：' + esc(it.name) + '</span></button></li>';
-    });
+    c.items.slice(1).forEach((it, k) => { h += altRow(it, 'add', k + 1); });
     h += '</ul>';
   }
-  box.innerHTML = h + tail;
+  box.innerHTML = h + moreHtml(c) + tail;
 }
 
 /* 框選 */
@@ -1224,8 +1546,22 @@ function openEdit(key) {
   $('#dlgItem .cur').textContent = settings.currency;
   $('#btnItemDelete').hidden = !r;
   $('#itemErr').hidden = true;
-  const pu = r ? priceUrl(r) : '';
-  $('#iLinks').innerHTML = pu ? '<a href="' + esc(pu) + '" target="_blank" rel="noopener noreferrer">到 BrickLink 查這一款的行情 ↗</a>' : '';
+  const ml = r ? marketLinks(r) : [];
+  $('#iLinks').innerHTML = ml.length ? '查行情：' + ml.map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + x.label + ' ↗</a>').join('・') : '';
+  // 目錄裡有這一款時，在視窗最底下多一顆按鈕（放最底下，出現時才不會把上面的欄位往下推）
+  const slot = $('#iInfo'), k = editing.key;
+  const fill = f => {
+    slot.innerHTML = f ? '<button class="btn" type="button" data-act="info-row">看年份、套組與零件清單</button>'
+      : '<span class="help">' + (f === null ? '目錄裡沒有這一款的年份和零件資料。' : '查詢年份與零件清單…') + '</span>';
+  };
+  slot.hidden = !(r && r.type === 'fig' && catalog);
+  if (!slot.hidden) {
+    const key = r.id.toLowerCase();
+    fill(key in figKnown ? figKnown[key] : undefined);
+    if (!(key in figKnown)) loadFig(key).then(() => {
+      if (editing && editing.key === k && $('#dlgItem').open) { if (key in figKnown) fill(figKnown[key]); else slot.innerHTML = '<span class="help">讀不到年份和零件資料，可能是網路不穩。</span>'; }
+    });
+  }
   openDialog($('#dlgItem'));
 }
 $('#formItem').addEventListener('submit', e => {
@@ -1253,7 +1589,7 @@ $('#formItem').addEventListener('submit', e => {
   if (old) collection[collection.indexOf(old)] = row; else collection.unshift(row);
   const ok = saveCollection();
   $('#dlgItem').close(); refresh();
-  focusIfLost(cardButton(row.key));
+  focusIfLost(cardButton(row.key), '.match [data-act="edit"]', '#resHead');
   if (ok) toast(old ? '已儲存' : '已加入收藏：' + row.name);
 });
 
@@ -1313,6 +1649,7 @@ function openHistory(i) {
   dropCurrent();
   current = { full: null, url: hst.thumb, crop: null, mode: hst.mode, status: 'done', items: hst.items.slice(), bbox: null, error: '', at: hst.at, fromHistory: true };
   if (hst.thumb) $('#shotImg').src = hst.thumb; else $('#shotImg').removeAttribute('src');
+  lookUpFig(current);
   if (location.hash === '#scan') route(); else location.hash = '#scan';
 }
 
@@ -1511,6 +1848,26 @@ const actions = {
   'crop-go': () => { if (!cropDraft || !current) return; current.crop = cropDraft; cropping = false; cropDraft = null; runScan(); },
   'crop-clear': () => { if (!current) return; current.crop = null; runScan(); },
   'add': el => { const it = current && current.items[Number(el.dataset.i)]; if (it) addToCollection(it); },
+  'add-more': el => { const it = current && current.more && current.more[Number(el.dataset.i)]; if (it) addToCollection(it); },
+  'more-toggle': () => { if (!current) return; current.moreOpen = !current.moreOpen; if (!current.moreOpen) guardTaps(); renderResults(); },      // 收起來頁面會變短、整個往下移
+  'more-tab': el => { if (!current) return; if (current.moreTab !== el.dataset.i) guardTaps(); current.moreTab = el.dataset.i; renderResults(); },
+  'info': () => {
+    const top = current && current.status === 'done' && current.items[0], f = top && figKnown[top.id.toLowerCase()];
+    if (f) openInfo(top, f);
+  },
+  'info-retry': () => { if (!current) return; current.figError = false; renderResults(); lookUpFig(current, true); focusIfLost('.facts [data-act="info"]', '#resHead'); },
+  'info-row': () => {
+    const r = editing && editing.key && collection.find(x => x.key === editing.key), f = r && figKnown[r.id.toLowerCase()];
+    if (f) openInfo(r, f);
+  },
+  'part-have': el => {
+    const f = infoFig, pt = f && f.parts[Number(el.dataset.i)]; if (!pt) return;
+    const n = haveOf(f, pt);
+    setHave(f, pt, n >= pt.qty ? 0 : n + 1);
+    infoRedraw('[data-act="part-have"][data-i="' + Number(el.dataset.i) + '"]');
+  },
+  'part-all': () => { const f = infoFig; if (!f) return; f.parts.forEach(pt => setHave(f, pt, pt.qty)); infoRedraw('[data-act="part-none"]'); },
+  'part-none': () => { const f = infoFig; if (!f) return; f.parts.forEach(pt => setHave(f, pt, 0)); infoRedraw('[data-act="part-all"]'); },
   'manual': () => openEdit(null),
   'edit': el => openEdit(el.dataset.key),
   'inc': el => {
@@ -1548,11 +1905,11 @@ const actions = {
   'api-test': testApi,
   'api-reset': () => { $('#sApi').value = DEFAULT_API; $('#apiTestMsg').textContent = ''; },
   'wipe': async () => {
-    const ok = await ask('要清除這台裝置上的全部收藏、掃描紀錄和設定嗎？\n清除後無法復原。收藏可以先匯出備份；掃描紀錄和設定不在備份裡。', [{ label: '全部清除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
+    const ok = await ask('要清除這台裝置上的全部收藏、掃描紀錄、零件清單進度和設定嗎？\n清除後無法復原。收藏可以先匯出備份；其他幾項不在備份裡。', [{ label: '全部清除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
     if (!ok) return;
     dropCurrent(); stopCamera();                  // 取消進行中的辨識，免得它在重新載入前又把紀錄寫回去
     wiped = true;
-    ['collection', 'history', 'settings'].forEach(k => store.del(k));
+    ['collection', 'history', 'settings', 'build'].forEach(k => store.del(k));
     location.hash = '#scan'; location.reload();
   },
   'close-dlg': el => { const d = el.closest('dialog'); if (d) d.close(); }
@@ -1565,6 +1922,12 @@ document.addEventListener('click', e => {
 ['#dlgExport', '#dlgAsk'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));
 // 視窗關掉的瞬間，底下的按鈕會露出來，同樣先擋一下
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => guardTaps()));
+// 從結果卡片打開的編輯視窗關掉後（移除了那一筆，或卡片中途被重畫過），原本的按鈕可能不在了
+$('#dlgItem').addEventListener('close', () => { if (view === 'scan') focusIfLost('.match [data-act="edit"]', '.match [data-act="add"]', '#resHead'); });
+$('#dlgInfo').addEventListener('close', () => {
+  infoFig = infoItem = null;
+  focusIfLost('#iInfo [data-act="info-row"]', '.facts [data-act="info"]', '#resHead');
+});
 
 $('#file').addEventListener('change', e => scanFile(e.target.files && e.target.files[0]));
 $('#importFile').addEventListener('change', async e => {
@@ -1638,6 +2001,12 @@ window.addEventListener('storage', e => {
   collection = cleanRows(store.get('collection', []));
   history_ = loadHistory();
   settings = loadSettings();
+  build = loadBuild(); buildSaved = true;
+  if ($('#dlgInfo').open) {                      // 重畫後把焦點放回同一顆按鈕；焦點在「關閉」上時不用動
+    const a = document.activeElement;
+    if (a && $('#infoBody').contains(a)) infoRedraw(a.dataset.act ? '[data-act="' + a.dataset.act + '"]' + (a.dataset.i != null ? '[data-i="' + Number(a.dataset.i) + '"]' : '') : '');
+    else drawInfo();
+  }
   syncModeChips(); refresh();
 });
 
