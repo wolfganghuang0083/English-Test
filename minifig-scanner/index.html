@@ -52,6 +52,7 @@ dialog:not([open]){display:none}
 /* header */
 .top{display:flex; align-items:center; gap:10px; padding:14px 0 10px}
 .top h1{font-size:19px; font-weight:700; letter-spacing:.01em; flex:1}
+.top h1:focus{outline:none}
 .icon-btn{
   width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--surface);
   display:grid; place-items:center; padding:0;
@@ -76,7 +77,8 @@ dialog:not([open]){display:none}
 }
 .stage :focus-visible{outline-color:#fff}
 .stage[data-state="live"]{aspect-ratio:3/4; max-height:60vh}
-@supports (height:100dvh){ .stage[data-state="live"]{max-height:max(180px, min(60vh, calc(100dvh - 250px)))} }
+/* 相機畫面的高度要讓快門鈕留在分頁列上方：頁首 68 + 快門列 84 + 間距 9 + 分頁列 + 安全區 */
+@supports (height:100dvh){ .stage[data-state="live"]{max-height:max(96px, min(60vh, calc(100dvh - 161px - var(--tab-h) - var(--safe-b))))} }
 @media (min-width:600px){ .stage[data-state="live"]{aspect-ratio:4/3} }
 .stage video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none}
 .stage[data-state="live"] video{display:block}
@@ -98,10 +100,10 @@ dialog:not([open]){display:none}
 .guide i:nth-child(4){right:0; bottom:0; border-left:0; border-top:0; border-bottom-right-radius:10px}
 .guide span{position:absolute; left:50%; transform:translateX(-50%); bottom:-9%; font-size:13px; line-height:1.4; white-space:nowrap; background:rgba(0,0,0,.62); color:#fff; padding:3px 10px; border-radius:999px}
 
-.stage[data-state="shot"]{line-height:0}
-.shot-wrap{position:relative; display:none; line-height:0; max-width:100%}
+.stage[data-state="shot"]{line-height:0; min-height:120px; display:flex; align-items:center; justify-content:center}
+.shot-wrap{position:relative; display:none; line-height:0; max-width:100%; min-width:0}
 .stage[data-state="shot"] .shot-wrap{display:inline-block}
-.shot-wrap img{display:block; max-width:100%; max-height:56vh; min-height:120px; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none}
+.shot-wrap img{display:block; max-width:100%; max-height:56vh; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none}
 .shot-wrap.cropping{cursor:crosshair; touch-action:none}
 .bbox,.crop-rect{position:absolute; pointer-events:none; display:none}
 .bbox{border:3px solid #fff; border-radius:8px; box-shadow:0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6)}
@@ -217,7 +219,7 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .hist button{all:unset; cursor:pointer; display:grid; grid-template-columns:56px minmax(0,1fr); gap:12px; align-items:center; width:100%; box-sizing:border-box}
 .hist button:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:10px}
 .hist .nm{display:block; font-size:15px; font-weight:600; overflow-wrap:anywhere; line-height:1.35}
-.hist .sub{display:block; font-size:13px; color:var(--ink-2)}
+.hist .sub{display:block; font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
 .hist .thumb img{width:100%; height:100%; max-width:none; max-height:none; object-fit:cover}
 
 /* tab bar */
@@ -261,12 +263,19 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 /* toast */
 .toast{
-  position:fixed; left:12px; right:12px; margin-inline:auto; width:fit-content; max-width:520px;
-  bottom:calc(var(--tab-h) + var(--safe-b) + 12px); z-index:40;
+  position:fixed; left:12px; right:12px; margin-inline:auto; width:fit-content; max-width:min(520px, calc(100vw - 24px));
+  top:calc(env(safe-area-inset-top, 0px) + 8px); z-index:40; cursor:pointer;   /* 放在最上面：只會蓋到頁首，不會擋住頁面下方的按鈕 */
   background:#1c1f26; color:#fff; border-radius:12px; padding:6px 8px 6px 14px; font-size:14px; min-height:44px;
   display:none; align-items:center; gap:8px; box-shadow:0 6px 24px rgba(0,0,0,.3);
 }
 .toast.on{display:flex}
+#toastMsg{min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden}   /* 很長的名稱最多三行 */
+@media (max-width:639px){                                 /* 要放在上面那條規則之後才會生效 */
+  .toast{right:68px; max-width:calc(100vw - 80px)}       /* 直式手機：讓出右上角的設定按鈕 */
+  #toastMsg{-webkit-line-clamp:4}                         /* 變窄了，多給一行 */
+}
+/* 手指剛按過最上面時，提示改放到下面，免得下一下按到它；下面沒有設定按鈕要讓，用回完整寬度 */
+.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px); right:12px; max-width:min(520px, calc(100vw - 24px))}
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
 .drop-on .stage{outline:3px dashed var(--accent); outline-offset:3px}
@@ -275,7 +284,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <body>
 <div class="wrap">
   <header class="top">
-    <h1 id="viewTitle">掃描</h1>
+    <h1 id="viewTitle" tabindex="-1">掃描</h1>
     <button class="icon-btn" type="button" data-act="settings" aria-label="設定">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -398,7 +407,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="dlg">
     <div class="dlg-head"><h2 id="dlgExportTitle">匯出／匯入</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
     <div class="stack">
-      <button class="btn" type="button" data-act="exp-json">匯出完整備份（JSON）</button>
+      <button class="btn" type="button" data-act="exp-json">匯出收藏備份（JSON）</button>
       <button class="btn" type="button" data-act="exp-csv">匯出 CSV（Excel、Google 試算表）</button>
       <button class="btn" type="button" data-act="exp-xml">匯出 BrickLink XML</button>
       <button class="btn" type="button" data-act="imp-json">從備份檔還原</button>
@@ -411,7 +420,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       </div>
       <p class="dlg-msg" id="exportMsg" role="status"></p>
     </div>
-    <p class="note" style="margin-top:0">XML 可匯入 BrickLink 與 BrickStore。收藏只存在這台裝置的瀏覽器裡。iPhone 的 Safari 會清掉一週以上沒打開的網站資料，請定期備份；把這個網頁「加入主畫面」可以避免被清掉。</p>
+    <p class="note" style="margin-top:0">XML 可匯入 BrickLink 與 BrickStore。收藏只存在這台裝置的這個瀏覽器裡，請定期備份：iPhone 的 Safari 會清掉一週以上沒打開的網站資料。「加入主畫面」的版本不會被清，但資料和 Safari 是分開的，要先在 Safari 匯出、再到主畫面版還原。</p>
     <input type="file" id="importFile" accept="application/json,.json,text/plain" hidden>
   </div>
 </dialog>
@@ -471,6 +480,7 @@ const DEFAULT_API = 'https://api.brickognize.com';
 const LOCAL_MAX = 2048;         // 手機上保留的照片長邊（框選時才有足夠細節）
 const UPLOAD_MAX = 1024;        // 上傳用的長邊；辨識服務本來就會縮到這個大小
 const HISTORY_MAX = 30;
+const MAX_ITEMS = 8;            // 每次辨識最多保留幾個候選（畫面、朗讀、紀錄都用同一個數字）
 const TIMEOUT_MS = 30000;
 const MODES = {
   auto: { label: '自動', path: '/predict/' },
@@ -493,10 +503,17 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="6" rx="2"/><path d="M6 10h12l2 8H4zM7 18v3h4v-2h2v2h4v-3"/></svg>';
 
 /* ===================== 資料清理（API 回應、匯入檔、儲存內容都當成不可信） ===================== */
-const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
-function text(v, max) { return (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(CTRL, '').trim().slice(0, max); }
+// 控制字元，以及會把整行文字方向翻轉的雙向控制字元
+const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+// 截斷可能剛好切在表情符號中間，留下半個字元會讓 encodeURIComponent 丟例外，所以把落單的半個字元去掉
+const LONE = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
+function text(v, max) {
+  return (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(CTRL, '').trim().slice(0, max).replace(LONE, m => m.length === 2 ? m : '').trim();
+}
 function line(v, max) { return text(v, max * 2).replace(/\s+/g, ' ').slice(0, max); }
-function validTime(v) { const t = Number(v); return isFinite(t) && t > 0 && t < 8.64e15 ? t : 0; }
+// 這幾個小工具不管收到什麼都不能丟例外：儲存內容或匯入檔可能含有奇怪的物件
+function num(v) { return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; }
+function validTime(v) { const t = num(v); return isFinite(t) && t > 0 && t < 8.64e15 ? t : 0; }
 function httpsUrl(u) {
   if (typeof u !== 'string' || u.length > 600) return null;
   try { const p = new URL(u); return p.protocol === 'https:' && !p.username && !p.password ? p : null; } catch (e) { return null; }
@@ -510,12 +527,12 @@ function imgUrl(u) {
   return p && own(IMG_HOSTS, p.hostname) && p.pathname.indexOf(IMG_HOSTS[p.hostname]) === 0 ? p.href : '';
 }
 function normType(raw, url) {
-  const t = String(raw || '').toLowerCase();
+  const t = typeof raw === 'string' ? raw.toLowerCase() : '';
   if (own(TYPES, t)) return t;
   if (t.indexOf('fig') >= 0) return 'fig';
   if (t.indexOf('part') >= 0 || t.indexOf('sticker') >= 0) return 'part';
   if (t.indexOf('set') >= 0) return 'set';
-  const m = /[?&]([MPS])=/i.exec(url || '');
+  const m = /[?&]([MPS])=/i.exec(typeof url === 'string' ? url : '');
   return m ? { M: 'fig', P: 'part', S: 'set' }[m[1].toUpperCase()] : 'other';
 }
 function cleanItem(it) {
@@ -534,8 +551,8 @@ function cleanRow(r) {
   const id = line(r.id, 60);
   if (!id) return null;
   const type = own(TYPES, r.type) ? r.type : 'other';
-  const q = Math.round(Number(r.qty));
-  const p = Number(r.price);
+  const q = Math.round(num(r.qty));
+  const p = num(r.price);
   const now = Date.now();
   return {
     key: type + ':' + id, id, type,
@@ -561,13 +578,15 @@ function cleanRows(src) {
 }
 
 /* ===================== 儲存 ===================== */
+let wiped = false;      // 按下「清除全部資料」之後，到重新載入之前都不再寫入
 const store = {
   get(k, d) { try { const v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  set(k, v) { if (wiped) return true; try { localStorage.setItem(NS + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(NS + k); } catch (e) {} }
 };
 function parseApi(v) {
-  v = String(v == null ? '' : v).trim().replace(/\/+$/, '');
+  if (typeof v !== 'string') return DEFAULT_API;
+  v = v.trim().replace(/\/+$/, '');
   if (!v) return DEFAULT_API;
   try {
     const u = new URL(v);
@@ -575,8 +594,8 @@ function parseApi(v) {
   } catch (e) {}
   return null;
 }
-function loadSettings() {
-  const s = store.get('settings', null), o = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+function readSettings(s) {
+  const o = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
   return {
     api: parseApi(o.api) || DEFAULT_API,
     currency: line(o.currency, 6) || 'NT$',
@@ -585,21 +604,24 @@ function loadSettings() {
     lastBackupAt: validTime(o.lastBackupAt), changedAt: validTime(o.changedAt), persistAsked: o.persistAsked === true
   };
 }
+function loadSettings() { try { return readSettings(store.get('settings', null)); } catch (e) { return readSettings(null); } }
 function loadHistory() {
   const h = store.get('history', []);
   return (Array.isArray(h) ? h : []).slice(0, HISTORY_MAX).map(e => {
-    if (!e || typeof e !== 'object') return null;
-    const items = (Array.isArray(e.items) ? e.items : []).slice(0, 6).map(cleanItem).filter(Boolean);
-    if (!items.length) return null;
-    const thumb = typeof e.thumb === 'string' && e.thumb.indexOf('data:image/jpeg;base64,') === 0 && e.thumb.length < 90000 ? e.thumb : '';
-    return { at: validTime(e.at) || Date.now(), mode: own(MODES, e.mode) ? e.mode : 'auto', thumb, items };
+    try {
+      if (!e || typeof e !== 'object') return null;
+      const items = (Array.isArray(e.items) ? e.items : []).slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
+      if (!items.length) return null;
+      const thumb = typeof e.thumb === 'string' && e.thumb.indexOf('data:image/jpeg;base64,') === 0 && e.thumb.length < 90000 ? e.thumb : '';
+      return { at: validTime(e.at) || Date.now(), mode: own(MODES, e.mode) ? e.mode : 'auto', thumb, items };
+    } catch (err) { return null; }
   }).filter(Boolean);
 }
 let collection = cleanRows(store.get('collection', []));
 let history_ = loadHistory();
 let settings = loadSettings();
 
-function saveSettings() { store.set('settings', settings); }
+function saveSettings() { return store.set('settings', settings); }
 function saveCollection() {
   if (!store.set('collection', collection)) {
     toast('沒有存成功：瀏覽器的儲存空間滿了或被停用。這次的變動關掉網頁後會消失，請先匯出備份。', null, null, 10000);
@@ -609,7 +631,11 @@ function saveCollection() {
   return true;
 }
 function saveHistory() {
-  while (!store.set('history', history_) && history_.length > 1) history_ = history_.slice(0, Math.floor(history_.length / 2));
+  // 存不下時只縮「寫進去的那一份」，這次開啟期間畫面上的紀錄不動
+  let n = history_.length;
+  if (store.set('history', history_) || n <= 1) return;
+  if (!store.set('history', history_.slice(0, 1))) return;      // 完全寫不進去（被停用或已滿），不用再試
+  for (n -= 1; n > 1 && !store.set('history', history_.slice(0, n)); n--) {}
 }
 
 /* ===================== 小工具 ===================== */
@@ -624,7 +650,8 @@ function fmtTime(t) {
 function catalogUrl(it) {
   if (it.url) return it.url;
   const code = own(TYPES, it.type) ? TYPES[it.type].bl : '';
-  return code ? 'https://www.bricklink.com/v2/catalog/catalogitem.page?' + code + '=' + encodeURIComponent(it.id) : '';
+  if (!code) return '';
+  try { return 'https://www.bricklink.com/v2/catalog/catalogitem.page?' + code + '=' + encodeURIComponent(it.id); } catch (e) { return ''; }
 }
 function priceUrl(it) { const u = catalogUrl(it); return u ? u.split('#')[0] + '#T=P' : ''; }
 function thumbHtml(img, cls, lazy) {
@@ -638,17 +665,50 @@ document.addEventListener('error', e => {
   if (p && (p.classList.contains('thumb') || p.classList.contains('pic'))) { p.classList.add('ph'); p.innerHTML = PH_ICON; }
 }, true);
 
-let toastTimer = 0;
+// 畫面剛大幅變動（拍照、開關視窗）的一瞬間不收點擊，免得連點兩下時第二下按到剛移過來的別的按鈕
+let tapGuard = 0;
+const tick = () => performance.now();      // 不受手機調時間影響的時鐘
+function guardTaps(ms) { tapGuard = tick() + (ms || 350); }
+document.addEventListener('click', e => { if (tick() < tapGuard) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
+let tapY = -1, tapAt = 0;
+// 視窗裡的點擊只更新時間，位置保留「打開視窗的那一下」：移除要先經過確認視窗，提示該避開的是原本按的地方
+document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('dialog'))) tapY = e.clientY; tapAt = tick(); }, true);
+function armToast() {
+  const el = $('#toast');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), toastMs);
+}
 function toast(msg, actLabel, actFn, ms) {
   const el = $('#toast'), btn = $('#toastAct');
   $('#toastMsg').textContent = msg;
   btn.hidden = !actLabel;
   btn.textContent = actLabel || '';
-  btn.onclick = actLabel ? () => { el.classList.remove('on'); actFn(); } : null;
+  // 提示剛跳出來的瞬間不收點擊：連點兩下的第二下不能剛好按到「復原」
+  btn.onclick = actLabel ? () => { if (tick() - toastAt < 350) { btn.blur(); return; } toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); actFn(); } : null;
+  toastAt = tick();
+  el.classList.remove('low');
   el.classList.add('on');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('on'), ms || (actLabel ? 8000 : 4000));
+  // 剛按過的地方就在提示底下時，把提示移到下面：再按一次同一個按鈕才不會變成按到「復原」
+  if (tapY >= 0 && tick() - tapAt < 1500 && tapY <= el.getBoundingClientRect().bottom + 16) el.classList.add('low');
+  toastMs = ms || (actLabel ? 8000 : 4000);
+  if (!toastHover && !el.contains(document.activeElement)) armToast();
 }
+// 游標停在提示上或焦點在「復原」上時不要消失，離開後再重新計時
+(function () {
+  const el = $('#toast');
+  const hold = () => clearTimeout(toastTimer);
+  const release = () => setTimeout(() => { if (el.classList.contains('on') && !toastHover && !el.contains(document.activeElement)) armToast(); }, 0);
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { toastHover = true; hold(); } });
+  el.addEventListener('pointerleave', () => { toastHover = false; release(); });
+  el.addEventListener('focusin', hold);
+  el.addEventListener('focusout', release);
+  el.addEventListener('click', e => {             // 點提示的任何地方都能收起來（「復原」按鈕除外）
+    if (e.target.closest('#toastAct') || tick() - toastAt < 350) return;
+    toastHover = false; clearTimeout(toastTimer); el.classList.remove('on');
+  });
+})();
 let srTimer = 0;
 function announce(msg) {
   const el = $('#sr');
@@ -657,7 +717,7 @@ function announce(msg) {
   srTimer = setTimeout(() => { el.textContent = msg; }, 60);
 }
 function openDialog(d) {
-  if (typeof d.showModal === 'function') { $('#toast').classList.remove('on'); d.showModal(); return true; }
+  if (typeof d.showModal === 'function') { $('#toast').classList.remove('on'); d.showModal(); guardTaps(); return true; }
   toast('這個瀏覽器版本太舊，開不了這個視窗。請更新系統，或改用新版的 Safari／Chrome。', null, null, 8000);
   return false;
 }
@@ -667,13 +727,13 @@ function ask(msg, opts) {
     $('#askMsg').textContent = msg;
     box.innerHTML = '';
     let done = false, safe = null;
-    const openedAt = Date.now();
+    const openedAt = tick();
     const finish = v => { if (done) return; done = true; if (d.open) d.close(); resolve(v); };
     opts.forEach(o => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn ' + (o.kind || ''); b.textContent = o.label;
       // 剛開啟的瞬間不接受點擊，避免長按 Enter 連續觸發到危險選項
-      b.onclick = () => { if (Date.now() - openedAt < 350) return; finish(o.value); };
+      b.onclick = () => { if (tick() - openedAt < 350) return; finish(o.value); };
       box.appendChild(b);
       if (o.value === null) safe = b;
     });
@@ -682,10 +742,17 @@ function ask(msg, opts) {
     (safe || box.firstElementChild).focus();
   });
 }
-function focusIfLost(el) {
+// 焦點掉到 <body>（原本的按鈕被重畫掉或藏起來）時，依序找一個看得到的落點；都沒有就放到頁面標題
+function focusIfLost() {
   const a = document.activeElement;
-  if (el && (!a || a === document.body || a.getClientRects().length === 0)) el.focus({ preventScroll: true });
+  if (a && a !== document.body && a.getClientRects().length) return;
+  const list = Array.prototype.slice.call(arguments).concat('#viewTitle');
+  for (let i = 0; i < list.length; i++) {
+    const el = typeof list[i] === 'string' ? $(list[i]) : list[i];
+    if (el && !el.disabled && el.getClientRects().length) { el.focus({ preventScroll: true }); return; }
+  }
 }
+function cardButton(key) { return Array.prototype.find.call(document.querySelectorAll('#colList [data-act="edit"]'), b => b.dataset.key === key) || null; }
 // 重畫畫面後，把焦點放回同一顆按鈕
 function keepFocus(fn) {
   const a = document.activeElement, q = s => String(s).replace(/["\\]/g, '\\$&');
@@ -698,19 +765,22 @@ function keepFocus(fn) {
   fn();
   if (sel && !a.isConnected) { const n = $('main ' + sel); if (n && !n.disabled) n.focus({ preventScroll: true }); }
 }
+// LINE、Facebook、Instagram 等 App 的內建瀏覽器（尤其 Android）多半存不了下載檔，而且網頁無從得知有沒有存成功
+const IN_APP = /; wv\)|\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger/i.test(navigator.userAgent);
 async function saveFile(name, body, mime) {
   const blob = new Blob([body], { type: mime });
   // 手機上優先用分享選單（可存到「檔案」），不支援時才用下載
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && navigator.canShare && window.File) {
     try {
       const file = new File([blob], name, { type: mime });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return 'shared'; }
+      // 只分享檔案本身：iPhone 會把 title 當成另一個文字項目一起存下來
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return 'shared'; }
     } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
   }
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return 'downloaded';
+  return IN_APP ? 'unsure' : 'downloaded';
 }
 function dateStamp() { return localDate(Date.now()).replace(/-/g, ''); }
 
@@ -746,10 +816,10 @@ async function fileToCanvas(file) {
 
 /* ===================== 相機 ===================== */
 const video = $('#video'), stage = $('#stage');
-const cam = { stream: null, facing: 'environment', gen: 0, starting: false, resume: false };
+const cam = { stream: null, facing: 'environment', gen: 0, starting: false, resume: false, hiddenAt: 0 };
 let view = 'scan';
 let current = null;      // { full, url, crop, mode, status, items, bbox, error, at, fromHistory }
-let scanSeq = 0, decodeSeq = 0, scanAbort = null;
+let scanSeq = 0, decodeSeq = 0, scanAbort = null, modeTimer = 0;
 let cropping = false, cropDraft = null;
 
 function setStage(state) {
@@ -758,7 +828,7 @@ function setStage(state) {
 }
 function camError(e) {
   const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return '相機沒有開啟權限。請到瀏覽器設定允許這個網站使用相機，或改用「選照片」。';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return '相機沒有開啟權限。請到瀏覽器設定允許這個網站使用相機，或改用「選照片」。iPhone 可以在 Safari 的「網站設定」把相機改成「允許」，之後就不會每次再問。';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return '找不到可用的相機，請改用「選照片」。';
   if (n === 'NotReadableError') return '相機正被其他程式使用，關掉它之後再試一次。';
   return '這個瀏覽器開不了相機（LINE、Facebook 的內建瀏覽器常見），請改用「選照片」，或用 Safari／Chrome 開啟。';
@@ -787,6 +857,13 @@ async function startCamera() {
     cam.stream = stream;
     video.srcObject = stream;
     const track = stream.getVideoTracks()[0];
+    if (track) track.addEventListener('ended', () => {          // 權限被收回、或被系統中斷
+      if (cam.stream !== stream) return;
+      stopCamera();
+      setStage(current ? 'shot' : 'idle');
+      msg.textContent = '相機被中斷了，請再按一次「開啟相機」。'; msg.hidden = false;
+      focusIfLost('.stage-idle [data-act="cam-start"]');
+    });
     const real = track && track.getSettings ? track.getSettings().facingMode : '';
     video.classList.toggle('mirror', (real || cam.facing) === 'user');
     await video.play();
@@ -797,7 +874,7 @@ async function startCamera() {
     if (!settings.camera) { settings.camera = true; saveSettings(); }
   } catch (e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
-    if (gen !== cam.gen) return;
+    if (gen !== cam.gen || document.hidden) return;      // 在背景被瀏覽器拒絕的不算數：不顯示錯誤，也不改設定
     cam.stream = null; video.srcObject = null;
     msg.textContent = camError(e); msg.hidden = false;
     setStage(current ? 'shot' : 'idle');
@@ -825,7 +902,7 @@ async function recognize(blob, mode, signal) {
   return res.json();
 }
 function normalizeResponse(d) {
-  const items = (d && Array.isArray(d.items) ? d.items : []).slice(0, 10).map(it => {
+  const items = (d && Array.isArray(d.items) ? d.items : []).slice(0, MAX_ITEMS).map(it => {
     if (!it || typeof it !== 'object') return null;
     const sites = Array.isArray(it.external_sites) ? it.external_sites : [];
     const bl = sites.find(s => s && typeof s === 'object' && blUrl(s.url));
@@ -851,6 +928,7 @@ function scanErrorText(e) {
 }
 async function runScan() {
   const c = current; if (!c || !c.full) return;
+  clearTimeout(modeTimer);
   const seq = ++scanSeq;
   if (scanAbort) scanAbort.abort();
   const ctl = new AbortController(); scanAbort = ctl;
@@ -883,11 +961,13 @@ async function runScan() {
 function dropCurrent() {
   if (current && current.url && !current.fromHistory) URL.revokeObjectURL(current.url);
   current = null; cropping = false; cropDraft = null;
+  clearTimeout(modeTimer);
   scanSeq++; if (scanAbort) scanAbort.abort();
 }
 function startScan(canvas) {
   stopCamera();
   dropCurrent();
+  $('#camMsg').hidden = true;
   const c = current = { full: canvas, url: '', crop: null, mode: settings.mode, status: 'loading', items: [], bbox: null, error: '' };
   $('#shotImg').removeAttribute('src');
   canvas.toBlob(b => {
@@ -913,7 +993,7 @@ function pushHistory(c, src) {
   if (!c.items.length) return;
   let thumb = '';
   try { thumb = drawScaled(src, 0, 0, src.width, src.height, 200).toDataURL('image/jpeg', 0.6); } catch (e) {}
-  history_.unshift({ at: c.at, mode: c.mode, thumb: thumb.length < 90000 ? thumb : '', items: c.items.slice(0, 6) });
+  history_.unshift({ at: c.at, mode: c.mode, thumb: thumb.length < 90000 ? thumb : '', items: c.items.slice(0, MAX_ITEMS) });
   history_ = history_.slice(0, HISTORY_MAX);
   saveHistory();
 }
@@ -967,7 +1047,8 @@ function drawResults() {
     (c.full ? '<button class="btn" type="button" data-act="crop">框選範圍重掃</button>' : '') +
     (c.full && c.crop ? '<button class="btn" type="button" data-act="crop-clear">改掃整張照片</button>' : '') +
     '<button class="btn" type="button" data-act="retake">' + (settings.camera ? '再拍一張' : '換一張照片') + '</button></div>';
-  const tips = '<ul class="tips"><li>一次只拍一個，放在畫面正中間</li><li>用白紙或桌面當背景，光線要夠</li><li>照片裡有好幾個時，用「框選範圍重掃」</li>' +
+  const live = !!c.full;                 // 從紀錄打開的結果沒有原圖，不能框選或換類型重掃
+  const tips = !live ? '<p class="note">這是之前的紀錄。要重新辨識，請再拍一張。</p>' : '<ul class="tips"><li>一次只拍一個，放在畫面正中間</li><li>用白紙或桌面當背景，光線要夠</li><li>照片裡有好幾個時，用「框選範圍重掃」</li>' +
     '<li>確定是人偶、零件或套組的話，上面改選對應的類型</li><li>剛上市的新款，辨識服務的資料庫可能還沒收錄</li></ul>';
   if (c.status === 'error') {
     box.innerHTML = '<div class="card errbox" style="margin-top:14px"><h2 id="resHead" tabindex="-1">這次沒掃成功</h2><p>' + esc(c.error) + '</p>' +
@@ -991,15 +1072,15 @@ function drawResults() {
     (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">看詳細資料 ↗</a>' : '') +
     '</div></article>';
   if (close) h += '<p class="note">第二名的分數很接近，常見於同一個角色的不同版本。請對照圖片確認是哪一款。</p>';
-  if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。可以試試：</p>' + tips;
+  if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。' + (live ? '可以試試：' : '') + '</p>' + tips;
   if (c.items.length > 1) {
     h += '<h2 class="section-title">其他可能</h2><ul class="alts">';
-    c.items.slice(1, 8).forEach((it, k) => {
+    c.items.slice(1).forEach((it, k) => {
       const u = catalogUrl(it), m = owned(it);
       h += '<li class="card alt">' + thumbHtml(it.img, 'thumb sm') + '<div><div class="nm">' +
         (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(it.name) + '</a>' : esc(it.name)) +
-        '</div><div class="sub">' + esc(it.id) + '・' + TYPES[it.type].label + (it.score != null ? '・' + Math.round(it.score * 100) + '%' : '') + '</div></div>' +
-        '<button class="btn small" type="button" data-act="add" data-i="' + (k + 1) + '">' + (m ? '再加 1（已有 ' + m + '）' : '加入收藏') +
+        '</div><div class="sub">' + esc(it.id) + '・' + TYPES[it.type].label + (it.score != null ? '・' + Math.round(it.score * 100) + '%' : '') + (m ? '・已有 ' + m : '') + '</div></div>' +
+        '<button class="btn small" type="button" data-act="add" data-i="' + (k + 1) + '">' + (m ? '再加 1 個' : '加入收藏') +
         '<span class="sr-only">：' + esc(it.name) + '</span></button></li>';
     });
     h += '</ul>';
@@ -1051,9 +1132,10 @@ function addToCollection(it) {
   const total = have ? have.qty : 1;
   toast('已加入收藏：' + row.name + (total > 1 ? '（共 ' + total + ' 個）' : ''), '復原', () => {
     const r = collection.find(x => x.key === row.key);
-    if (!r) return;
+    if (!r) { focusIfLost(); return; }
     if (r.qty > 1) r.qty -= 1; else collection = collection.filter(x => x !== r);
     saveCollection(); refresh();
+    focusIfLost('.match [data-act="add"]', '#resHead', cardButton(row.key));
   });
   if (!settings.persistAsked && navigator.storage && navigator.storage.persist) {
     settings.persistAsked = true; saveSettings();
@@ -1092,6 +1174,7 @@ function renderCollection() {
   if (!collection.length) {
     sum.textContent = '';
     list.innerHTML = '<div class="empty"><h2>還沒有收藏</h2><p>掃描後按「加入收藏」，東西就會出現在這裡。</p>' +
+      (navigator.standalone === true ? '<p class="note">之前在 Safari 裡存的收藏不會自動帶過來。請回 Safari 匯出備份，再到這裡按「匯出／匯入」還原。</p>' : '') +
       '<div class="row"><a class="btn primary" href="#scan">去掃描</a><button class="btn" type="button" data-act="manual">手動新增</button></div></div>';
     return;
   }
@@ -1113,12 +1196,18 @@ function renderCollection() {
 function removeRow(key) {
   const r = collection.find(x => x.key === key); if (!r) return;
   const idx = collection.indexOf(r);
+  const cards = Array.prototype.slice.call(document.querySelectorAll('#colList [data-act="edit"]'));
+  const pos = cards.findIndex(b => b.dataset.key === key);
   collection.splice(idx, 1);
   const ok = saveCollection();
   refresh();
+  if (view === 'collection') {                    // 焦點移到原位置的下一張卡片
+    const left = document.querySelectorAll('#colList [data-act="edit"]');
+    focusIfLost(left[Math.min(Math.max(pos, 0), left.length - 1)] || null, '#colList .btn');
+  }
   if (ok) toast('已移除：' + r.name, '復原', () => {
-    if (collection.some(x => x.key === r.key)) return;
-    collection.splice(Math.min(idx, collection.length), 0, r); saveCollection(); refresh();
+    if (!collection.some(x => x.key === r.key)) { collection.splice(Math.min(idx, collection.length), 0, r); saveCollection(); refresh(); }
+    focusIfLost(cardButton(r.key));
   });
 }
 
@@ -1143,9 +1232,14 @@ $('#formItem').addEventListener('submit', e => {
   e.preventDefault();
   const err = $('#itemErr'), fail = m => { err.textContent = m; err.hidden = false; };
   const id = line($('#iId').value, 60), qty = Number($('#iQty').value), pv = $('#iPrice').value.trim(), type = $('#iType').value;
+  // 數字欄位打了不是數字的內容時，瀏覽器回報的值是空字串，不能當成「留空」
+  const bad = el => !!(el.validity && el.validity.badInput);
   if (!id) return fail('請填編號（BrickLink 上的編號，例如 sw0001a）。');
+  if (bad($('#iQty'))) return fail('數量要是 1 到 99999 的整數。');
+  if (bad($('#iPrice'))) return fail('單價請填 0 以上的數字，或留空。');
   if (!Number.isInteger(qty) || qty < 1 || qty > 99999) return fail('數量要是 1 到 99999 的整數。');
   if (pv !== '' && (!isFinite(Number(pv)) || Number(pv) < 0)) return fail('單價請填 0 以上的數字，或留空。');
+  if (pv !== '' && Number(pv) > 1e9) return fail('單價太大了，最多 10 億。');
   const old = editing.key ? collection.find(x => x.key === editing.key) : null;
   const same = old && old.id === id && old.type === type;
   const row = cleanRow({
@@ -1159,6 +1253,7 @@ $('#formItem').addEventListener('submit', e => {
   if (old) collection[collection.indexOf(old)] = row; else collection.unshift(row);
   const ok = saveCollection();
   $('#dlgItem').close(); refresh();
+  focusIfLost(cardButton(row.key));
   if (ok) toast(old ? '已儲存' : '已加入收藏：' + row.name);
 });
 
@@ -1213,6 +1308,7 @@ function renderHistory() {
 }
 function openHistory(i) {
   const hst = history_[i]; if (!hst) return;
+  guardTaps(500);                        // 整個畫面會換掉，連點兩下的第二下不能按到新畫面上的東西
   stopCamera();
   dropCurrent();
   current = { full: null, url: hst.thumb, crop: null, mode: hst.mode, status: 'done', items: hst.items.slice(), bbox: null, error: '', at: hst.at, fromHistory: true };
@@ -1255,30 +1351,39 @@ function buildJson() {
   return JSON.stringify({ app: 'minifig-scanner', version: 1, exportedAt: new Date().toISOString(), currency: settings.currency, collection }, null, 2);
 }
 function markBackedUp() { settings.lastBackupAt = Date.now(); saveSettings(); }
+function exportSay(t) { const el = $('#exportMsg'); el.textContent = t; if (t) el.scrollIntoView({ block: 'nearest' }); }
 async function doExport(kind) {
-  const msg = $('#exportMsg');
-  if (!collection.length) { msg.textContent = '收藏是空的，沒有東西可以匯出。'; return; }
-  msg.textContent = '';
-  let name, body, mime, extra = '';
+  if (!collection.length) { exportSay('收藏是空的，沒有東西可以匯出。'); return; }
+  exportSay('');
+  let name, body, mime, extra = '', skipped = 0;
   if (kind === 'csv') { name = '收藏-' + dateStamp() + '.csv'; body = buildCsv(); mime = 'text/csv;charset=utf-8'; }
   else if (kind === 'xml') {
     const x = buildXml(); name = '收藏-' + dateStamp() + '.xml'; body = x.body; mime = 'application/xml';
-    if (x.skipped) extra = '（' + x.skipped + ' 種「其他」類型沒有對應代碼，已略過）';
+    if (x.skipped === collection.length) { exportSay('收藏裡只有「其他」類型，BrickLink XML 沒有對應的代碼，沒有東西可以匯出。'); return; }
+    skipped = x.skipped;
+    if (skipped) extra = '（' + skipped + ' 種「其他」類型沒有對應代碼，已略過）';
   } else { name = '積木收藏備份-' + dateStamp() + '.json'; body = buildJson(); mime = 'application/json'; }
   const how = await saveFile(name, body, mime);
-  if (how === 'cancelled') { msg.textContent = '已取消，沒有匯出。'; return; }
+  if (how === 'cancelled') { exportSay('已取消，沒有匯出。'); return; }
+  if (how === 'unsure') {                 // 不當成已備份，視窗留著讓使用者改用別的方法
+    exportSay('這個 App 的內建瀏覽器通常存不了檔案。' +
+      (skipped ? '這份 XML 不含 ' + skipped + ' 種「其他」類型（沒有對應代碼）。' : '') +
+      '沒有看到下載的話，' + (kind === 'json'
+        ? '請按「複製備份文字」，貼到備忘錄保存。'
+        : '請先按「複製備份文字」，再用 Chrome／Safari 開啟這個網頁，按「貼上文字還原」後再匯出。'));
+    return;
+  }
   if (kind === 'json') markBackedUp();
   $('#dlgExport').close(); refresh();
   toast((how === 'shared' ? '已交給分享選單：' : '已開始下載：') + name + extra, null, null, 6000);
 }
 async function copyBackup() {
-  const msg = $('#exportMsg');
-  if (!collection.length) { msg.textContent = '收藏是空的，沒有東西可以複製。'; return; }
+  if (!collection.length) { exportSay('收藏是空的，沒有東西可以複製。'); return; }
   try {
     await navigator.clipboard.writeText(buildJson());
     markBackedUp(); refresh();
-    msg.textContent = '已複製。請貼到備忘錄，或傳給自己保存。';
-  } catch (e) { msg.textContent = '這個瀏覽器不讓網頁複製文字，請改用 Safari／Chrome 開啟後匯出。'; }
+    exportSay('已複製。請貼到備忘錄，或傳給自己保存。');
+  } catch (e) { exportSay('這個瀏覽器不讓網頁複製文字，請改用 Safari／Chrome 開啟後匯出。'); }
 }
 async function importText(raw) {
   let data;
@@ -1326,7 +1431,10 @@ $('#formSettings').addEventListener('submit', e => {
   const api = parseApi($('#sApi').value), err = $('#setErr');
   if (!api) { err.textContent = '服務網址要以 https:// 開頭。'; err.hidden = false; return; }
   settings.api = api; settings.currency = line($('#sCur').value, 6) || 'NT$';
-  saveSettings(); $('#dlgSettings').close(); refresh(); toast('設定已儲存');
+  const saved = saveSettings();
+  $('#dlgSettings').close(); refresh();
+  if (saved) toast('設定已儲存');
+  else toast('設定沒有存成功：瀏覽器的儲存空間滿了或被停用，重新開啟網頁後會恢復原狀。', null, null, 10000);
 });
 async function testApi() {
   const out = $('#apiTestMsg'), api = parseApi($('#sApi').value);
@@ -1377,6 +1485,8 @@ function route() {
   document.title = VIEWS[view] + '｜積木人偶掃描器';
   if (view === 'scan') renderScan(); else refresh();
   window.scrollTo(0, 0);
+  focusIfLost(view === 'scan' && current ? '#resHead' : null);
+  if (view === 'scan' && current && current.fromHistory && current.items.length) announce('已開啟紀錄：' + current.items[0].name);
 }
 window.addEventListener('hashchange', route);
 
@@ -1385,8 +1495,9 @@ const actions = {
   'cam-start': startCamera,
   'cam-flip': () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; startCamera(); },
   'pick': () => { const f = $('#file'); f.value = ''; f.click(); },
-  'shoot': () => { const c = captureFrame(); if (c) startScan(c); else toast('相機還沒準備好，請再按一次。'); },
+  'shoot': () => { const c = captureFrame(); if (c) { guardTaps(500); startScan(c); } else toast('相機還沒準備好，請再按一次。'); },
   'retake': () => {
+    guardTaps();
     dropCurrent(); setStage('idle'); renderScan();
     if (settings.camera) startCamera(); else focusIfLost($('.stage-idle [data-act="pick"]'));
   },
@@ -1412,7 +1523,13 @@ const actions = {
     const ok = await ask('要把「' + r.name + '」從收藏移除嗎？', [{ label: '移除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
     if (ok) removeRow(r.key);
   },
-  'item-delete': () => { const k = editing && editing.key; $('#dlgItem').close(); if (k) removeRow(k); },
+  'item-delete': async () => {
+    const k = editing && editing.key, r = k && collection.find(x => x.key === k);
+    if (!r) { $('#dlgItem').close(); return; }
+    const ok = await ask('要把「' + r.name + '」從收藏移除嗎？', [{ label: '移除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
+    if (!ok) return;                              // 取消就留在編輯視窗，填到一半的內容還在
+    $('#dlgItem').close(); removeRow(k);
+  },
   'export': () => { $('#exportMsg').textContent = ''; openDialog($('#dlgExport')); },
   'exp-csv': () => doExport('csv'),
   'exp-xml': () => doExport('xml'),
@@ -1423,13 +1540,18 @@ const actions = {
   'hist-open': el => openHistory(Number(el.dataset.i)),
   'hist-clear': async () => {
     const ok = await ask('要清除全部掃描紀錄嗎？收藏不會受影響。', [{ label: '清除紀錄', value: true, kind: 'danger' }, { label: '取消', value: null }]);
-    if (ok) { history_ = []; saveHistory(); refresh(); }
+    if (!ok) return;
+    history_ = []; saveHistory();
+    if (current && current.fromHistory) { dropCurrent(); $('#shotImg').removeAttribute('src'); setStage('idle'); }   // 掃描頁上還開著的那一筆也一起清掉
+    refresh(); focusIfLost('#histBody .btn');
   },
   'api-test': testApi,
   'api-reset': () => { $('#sApi').value = DEFAULT_API; $('#apiTestMsg').textContent = ''; },
   'wipe': async () => {
-    const ok = await ask('要清除這台裝置上的全部收藏、掃描紀錄和設定嗎？\n清除後無法復原，建議先匯出備份。', [{ label: '全部清除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
+    const ok = await ask('要清除這台裝置上的全部收藏、掃描紀錄和設定嗎？\n清除後無法復原。收藏可以先匯出備份；掃描紀錄和設定不在備份裡。', [{ label: '全部清除', value: true, kind: 'danger' }, { label: '取消', value: null }]);
     if (!ok) return;
+    dropCurrent(); stopCamera();                  // 取消進行中的辨識，免得它在重新載入前又把紀錄寫回去
+    wiped = true;
     ['collection', 'history', 'settings'].forEach(k => store.del(k));
     location.hash = '#scan'; location.reload();
   },
@@ -1441,6 +1563,8 @@ document.addEventListener('click', e => {
 });
 // 只有不含輸入內容的視窗，點外面才會關閉
 ['#dlgExport', '#dlgAsk'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));
+// 視窗關掉的瞬間，底下的按鈕會露出來，同樣先擋一下
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => guardTaps()));
 
 $('#file').addEventListener('change', e => scanFile(e.target.files && e.target.files[0]));
 $('#importFile').addEventListener('change', async e => {
@@ -1456,13 +1580,21 @@ syncModeChips();
 document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
   if (!r.checked) return;
   settings.mode = r.value; saveSettings();
-  // 畫面上有照片時立刻用新類型重掃；正在辨識中也一樣（舊的請求會被取消）
-  if (current && current.full && !cropping && current.mode !== settings.mode) runScan();
+  // 畫面上有照片時用新類型重掃。稍等一下再送出，用方向鍵連續切換時才不會每按一次就上傳一次
+  clearTimeout(modeTimer);
+  const c = current;
+  if (!c || !c.full || cropping) return;
+  if (c.status === 'loading') { scanSeq++; if (scanAbort) scanAbort.abort(); }      // 舊類型的請求先取消，畫面維持「辨識中」
+  else if (c.mode === settings.mode) return;
+  modeTimer = setTimeout(() => {
+    if (current === c && !cropping && (c.status === 'loading' || c.mode !== settings.mode)) runScan();
+  }, 300);
 }));
 document.addEventListener('paste', e => {
   if (view !== 'scan' || document.querySelector('dialog[open]')) return;
   const t = e.target;
-  if (t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const nonText = /^(radio|checkbox|button|submit|reset|file|range|color|image)$/;
+  if (t && t.nodeType === 1 && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && !nonText.test(t.type)))) return;
   const f = Array.prototype.find.call((e.clipboardData && e.clipboardData.files) || [], x => x.type.indexOf('image/') === 0);
   if (f) { e.preventDefault(); scanFile(f); }
 });
@@ -1485,13 +1617,22 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (cam.stream || cam.starting) { cam.resume = stage.dataset.state === 'live' || cam.starting; stopCamera(); }
+    if (cam.stream) { cam.resume = stage.dataset.state === 'live' || cam.starting; cam.hiddenAt = Date.now(); stopCamera(); }
+    else if (cam.starting) { cam.resume = true; cam.hiddenAt = Date.now(); }     // 還在等使用者回答相機權限：不取消，回來後讓它照常完成
   } else if (cam.resume) {
     cam.resume = false;
-    if (view === 'scan' && !current) startCamera();
+    if (view !== 'scan' || current) return;
+    if (cam.starting) return;
+    // 只離開一下才自動重開。離開久了 iPhone 會重新跳出相機權限詢問，沒有人按就跳出來很突兀，所以改成等使用者自己按
+    const away = Date.now() - cam.hiddenAt;
+    if (away >= 0 && away < 45000) startCamera();
+    else {
+      setStage('idle'); const m = $('#camMsg'); m.textContent = '相機已關閉，按「開啟相機」繼續。'; m.hidden = false;
+      focusIfLost('.stage-idle [data-act="cam-start"]');
+    }
   }
 });
-// 另一個分頁（或主畫面 App）改了資料時，同步過來，避免互相覆蓋
+// 另一個分頁改了資料時，同步過來，避免互相覆蓋（iPhone 的主畫面版資料是獨立的，不在此列）
 window.addEventListener('storage', e => {
   if (e.storageArea !== localStorage || (e.key && e.key.indexOf(NS) !== 0)) return;
   collection = cleanRows(store.get('collection', []));
