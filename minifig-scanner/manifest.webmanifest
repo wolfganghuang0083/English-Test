@@ -1,0 +1,11 @@
+{
+  "name": "積木人偶掃描器",
+  "short_name": "人偶掃描",
+  "description": "用相機或照片辨識積木人偶、零件與套組，並管理收藏。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#2447d6",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
