@@ -3,8 +3,7 @@
 
 Source: the public daily CSV files from Rebrickable (https://rebrickable.com/downloads/).
 Nothing else is contacted. Each file is downloaded at most once per run and kept in
-DOWNLOAD_DIR, which the workflow caches for the day, so a second run on the same day
-does not download again.
+DOWNLOAD_DIR, so a second run on the same day does not download again.
 
 Output, keyed by the BrickLink minifigure number (the id the recognition service returns):
   data/fig/<prefix>-<n>.json   figures whose number starts with <prefix>, 250 numbers per file;
@@ -34,10 +33,12 @@ NEEDED = {
     'themes': ['id', 'name', 'parent_id'],
     'part_categories': ['id', 'name'],
 }
-DOWNLOAD_DIR = os.environ.get('DOWNLOAD_DIR', '.catalog-cache')
-OUT_DIR = os.environ.get('OUT_DIR', 'data')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the repo, wherever the script is run from
+DOWNLOAD_DIR = os.environ.get('DOWNLOAD_DIR') or os.path.join(ROOT, '.catalog-cache')
+OUT_DIR = os.environ.get('OUT_DIR') or os.path.join(ROOT, 'data')
 DRY_RUN = os.environ.get('DRY_RUN', '') == '1'      # build and report, write nothing
 OFFLINE = os.environ.get('OFFLINE', '') == '1'      # never download; use only what is in DOWNLOAD_DIR
+FORCE = os.environ.get('FORCE', '') == '1'          # write even when the result looks much thinner than what is there
 IMG_BASE = 'https://cdn.rebrickable.com/media/'      # images are stored as the path after this
 BUCKET = 250                                         # figure numbers per file
 MIN_FIGS = 5000                                      # fewer than this means a source file changed shape
@@ -46,9 +47,9 @@ MIN_FIGS = 5000                                      # fewer than this means a s
 def fetch(name):
     """Return the rows of one CSV file as dicts, or None when it cannot be had."""
     path = os.path.join(DOWNLOAD_DIR, name + '.csv.gz')
-    today = time.strftime('%Y-%m-%d', time.gmtime())
+    today = time.strftime('%Y-%m-%d', time.localtime())      # the day of whoever runs it: "today" in the README
     have = os.path.exists(path) and os.path.getsize(path) > 0
-    if not have or (not OFFLINE and time.strftime('%Y-%m-%d', time.gmtime(os.path.getmtime(path))) != today):
+    if not have or (not OFFLINE and time.strftime('%Y-%m-%d', time.localtime(os.path.getmtime(path))) != today):
         if OFFLINE:
             print('  %s is not in %s' % (name, DOWNLOAD_DIR))
             return None
@@ -57,12 +58,14 @@ def fetch(name):
             try:
                 with urllib.request.urlopen(req, timeout=120) as r:
                     body = r.read()
-                with open(path, 'wb') as f:
+                with open(path + '.part', 'wb') as f:      # a run that is killed half way leaves no file that looks complete
                     f.write(body)
+                os.replace(path + '.part', path)
                 break
             except Exception as e:  # noqa: BLE001
                 print('  download of %s failed (%s), attempt %d' % (name, e, attempt + 1))
-                time.sleep(5 * (attempt + 1))
+                if attempt < 2:
+                    time.sleep(5 * (attempt + 1))
         else:
             return None
     try:
@@ -70,10 +73,11 @@ def fetch(name):
             rows = list(csv.DictReader(f))
     except Exception as e:  # noqa: BLE001
         print('  could not read %s: %s' % (name, e))
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        if not OFFLINE:      # so that the next run downloads it again; with OFFLINE the folder is not ours to tidy
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         return None
     cols = list(rows[0].keys()) if rows else []
     print('%-20s %8d rows  columns: %s' % (name, len(rows), ', '.join(cols)))
@@ -99,7 +103,12 @@ def whole(v, default=0):
 
 def main():
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    t = {n: fetch(n) for n in NEEDED}
+    t = {}
+    for n in NEEDED:
+        t[n] = fetch(n)
+        if not t[n] and not OFFLINE:      # one file short already decides it: do not keep trying the others
+            print('Could not get %s. Nothing written.' % n)
+            return 1
     missing = [n for n in NEEDED if not t.get(n)]
     if missing:
         print('Missing source files: %s. Nothing written.' % ', '.join(missing))
@@ -109,9 +118,9 @@ def main():
         print('Missing columns: %s. Nothing written.' % ', '.join(lost))
         return 1
 
-    # BrickLink number -> Rebrickable figure (several BrickLink numbers can point at one figure)
+    # BrickLink number -> Rebrickable figures (one number can stand for several figures, e.g. two head moulds)
     known = {r['fig_num'] for r in t['minifigs']}
-    bl = {}
+    cands = {}
     systems = {}
     for r in t['set_mappings']:
         system = (r.get('ext_system') or '').strip().upper()
@@ -119,11 +128,10 @@ def main():
         rb = (r.get('set_num') or '').strip()
         ext = (r.get('ext_id') or '').strip().lower()
         if system in ('BL', 'BRICKLINK') and rb in known and re.match(r'^[a-z0-9][a-z0-9._-]{0,39}$', ext):
-            if ext not in bl or rb < bl[ext]:      # shared number: the lowest figure number, whatever the row order
-                bl[ext] = rb
+            cands.setdefault(ext, set()).add(rb)
     print('mapping systems: %s' % json.dumps(systems, sort_keys=True))
-    print('BrickLink numbers: %d, covering %d of %d figures' % (len(bl), len(set(bl.values())), len(known)))
-    if len(bl) < MIN_FIGS:
+    print('BrickLink numbers: %d, covering %d of %d figures' % (len(cands), len(set().union(*cands.values())), len(known)))
+    if len(cands) < MIN_FIGS:
         print('Too few mapped figures; a source file probably changed shape. Nothing written.')
         return 1
 
@@ -183,6 +191,9 @@ def main():
         if owner in sets:
             fig_sets.setdefault(r['fig_num'], {})[owner] = whole(r.get('quantity'), 1)
 
+    # shared number: name and parts come from the figure found in the most sets (on a tie the lowest figure
+    # number, whatever the row order); the sets are those of every figure that shares the number
+    bl = {ext: min(fs, key=lambda f: (-len(fig_sets.get(f, {})), f)) for ext, fs in cands.items()}
     shards = {}
     for ext, rb in bl.items():
         sh = shards.setdefault(shard_of(ext), {'colors': {}, 'parts': {}, 'figs': {}})
@@ -198,8 +209,11 @@ def main():
         for p in plist:
             sh['colors'][p[1]] = colors.get(p[1], '')[:60]
             sh['parts'][p[0]] = part_name.get(p[0], '')[:120]
-        slist = []
-        for sn, qty in sorted(fig_sets.get(rb, {}).items(), key=lambda kv: (whole(sets[kv[0]].get('year')), kv[0])):
+        slist, own = [], {}
+        for f in cands[ext]:
+            for sn, qty in fig_sets.get(f, {}).items():
+                own[sn] = own.get(sn, 0) + qty
+        for sn, qty in sorted(own.items(), key=lambda kv: (whole(sets[kv[0]].get('year')), kv[0])):
             s = sets[sn]
             slist.append([sn, s['name'][:120], whole(s.get('year')), qty])
         years = [s[2] for s in slist if s[2]]
@@ -227,6 +241,20 @@ def main():
     print('part positions used: %s' % json.dumps({k: sum(1 for f in figs for p in f['parts'] if body_order(p[0]) == k) for k in range(5)}))
     odd = sorted(k for k in bl if not re.match(r'^[a-z]+\d', k))[:30]
     print('numbers that do not look like letters+digits (first 30): %s' % ', '.join(odd))
+    # a source file can arrive whole and still hold only part of the data
+    try:
+        with open(os.path.join(OUT_DIR, 'meta.json'), encoding='utf-8') as f:
+            before = whole(json.load(f).get('figs'))
+    except Exception:  # noqa: BLE001
+        before = 0
+    no_parts, no_sets = sum(1 for f in figs if not f['parts']), sum(1 for f in figs if not f['sets'])
+    thin = [why for bad, why in (
+        (total < before * 0.9, '%d figures, %d before' % (total, before)),
+        (no_parts > total * 0.05, '%d figures without a parts list' % no_parts),
+        (no_sets > total * 0.1, '%d figures without a set' % no_sets)) if bad]
+    if thin and not FORCE:
+        print('The result looks incomplete (%s). Nothing written; set FORCE=1 to write it anyway.' % '; '.join(thin))
+        return 1
     if DRY_RUN:
         print('DRY_RUN: nothing written.')
         return 0
@@ -258,7 +286,7 @@ def main():
             meta = {}
     if changed or meta.get('figs') != total or not meta.get('updated'):
         # the date moves only when the contents did, so an unchanged day makes no commit
-        meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'updated': time.strftime('%Y-%m-%d', time.gmtime())}
+        meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'updated': time.strftime('%Y-%m-%d', time.localtime())}
         with open(meta_path, 'w', encoding='utf-8') as f:
             json.dump(meta, f, ensure_ascii=False, sort_keys=True)
     print('wrote %d figures in %d files (%d files changed)' % (total, len(bodies), changed))

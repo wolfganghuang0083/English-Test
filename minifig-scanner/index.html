@@ -172,6 +172,23 @@ dialog:not([open]){display:none}
 .facts{grid-column:1 / -1; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; align-items:center; gap:10px; height:55px}
 .facts .txt{flex:1; min-width:0; font-size:13px; line-height:1.35; color:var(--ink-2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}
 .facts .btn{flex:none}
+.twrow{grid-column:1 / -1; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; align-items:center; gap:10px; height:76px}
+.twrow .txt{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; font-size:13px; line-height:1.35; color:var(--ink-2)}
+.twrow .big{font-size:18px; font-weight:700; line-height:1.3; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+@media (max-width:350px){ .twrow .big{font-size:16px} }      /* 兩邊都是五位數的範圍，在 320 px 寬的手機上要小一號才放得下 */
+.twrow .sm{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}
+.twrow .txt.solo .sm{-webkit-line-clamp:3}
+.twrow .btn{flex:none}
+.check{display:flex; gap:10px; align-items:center; min-height:44px; font-weight:600}
+.field .check input{width:22px; height:22px; min-height:0; padding:0; flex:none; accent-color:var(--accent)}
+.tlist{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.tl{display:grid; grid-template-columns:56px minmax(0,1fr); gap:10px; align-items:center; min-height:68px; padding:6px; border:1px solid var(--line); border-radius:12px; color:var(--ink); text-decoration:none}
+.tl .pr{font-size:16px; font-weight:700; font-variant-numeric:tabular-nums}
+.tl .st{font-size:13px; color:var(--ink-2); margin-left:8px}
+.tl .why{font-size:12px; margin-left:8px; padding:1px 6px; border-radius:6px; background:var(--surface-2); color:var(--warn)}
+.tl .nm{display:block; font-size:14px; line-height:1.35; overflow-wrap:anywhere}
+.tl .sub{display:block; font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
+.tlist.off .thumb{opacity:.6}
 .colors,.market{grid-column:1 / -1; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px; align-items:center}
 .colors .lbl,.market .lbl{font-size:13px; color:var(--ink-2); width:100%}
 .colors-note,.market-note{grid-column:1 / -1; margin-top:0}
@@ -429,7 +446,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="field">
       <label for="iPrice">單價（<span class="cur"></span>）</label>
       <input id="iPrice" type="number" inputmode="decimal" min="0" step="0.01" aria-describedby="iPriceHelp">
-      <span class="help" id="iPriceHelp">自己填，用來算收藏的估值；可以留空。<span id="iLinks"></span></span>
+      <span class="help" id="iPriceHelp">自己填，用來算收藏的估值；可以留空。</span>
+      <div class="row" id="iLinks" hidden></div>
     </div>
     <div class="field"><label for="iNote">備註</label><textarea id="iNote" placeholder="例如：缺配件、放在哪個盒子"></textarea></div>
     <p class="form-err" id="itemErr" role="alert" hidden></p>
@@ -501,6 +519,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <span class="help" id="apiTestMsg" role="status"></span>
     </div>
     <p class="form-err" id="setErr" role="alert" hidden></p>
+    <div class="field">
+      <label class="check" for="sTw"><input id="sTw" type="checkbox" aria-describedby="sTwHelp"> 顯示台灣賣場的開價</label>
+      <span class="help" id="sTwHelp">辨識出人偶或套組（或打開一筆掃描紀錄）後，用編號向 BigGo 比價查蝦皮、露天等賣場現在的開價。只會送出編號（例如 st003），不會送出照片。</span>
+    </div>
     <div class="dlg-foot">
       <button class="btn danger" type="button" data-act="wipe">清除全部資料</button>
       <button class="btn primary" type="submit">儲存</button>
@@ -509,10 +531,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p>照片會上傳到 <a href="https://brickognize.com/" target="_blank" rel="noopener noreferrer">Brickognize</a> 進行辨識。依它的服務條款，上傳的照片它可以保存與使用（包含用來改進模型），請不要上傳含有個人資訊的照片。</p>
       <p>收藏、掃描紀錄與設定只存在這台裝置的瀏覽器裡。</p>
       <p>能認出哪些款式由 Brickognize 的資料庫決定，剛上市的新品可能要等它更新。</p>
-      <p>這個網頁不會自己顯示行情數字：成交價的資料在 BrickLink，沒有開放給這類網頁直接取用。所以結果底下附的是查價連結：BrickLink 的成交價，以及蝦皮、露天、Yahoo 拍賣的搜尋。</p>
+      <p>台灣賣場的開價來自 <a href="https://biggo.com.tw/" target="_blank" rel="noopener noreferrer">BigGo 比價</a>：辨識出人偶或套組（或打開一筆掃描紀錄）後，網頁會把編號（不含照片）傳給它查。那是賣家現在的開價，不是成交價，資料也不多；按「看開價」時，商品縮圖直接向 BigGo 和賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天市場）的圖片主機讀取，它們看得到你的 IP 位址。BigGo 沒有正式開放這個查詢，哪天讀不到時只會剩下連結。不想查可以在上面關掉。</p>
+      <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
     </div>
   </form>
+</dialog>
+
+<!-- 台灣賣場的開價 -->
+<dialog id="dlgTw" aria-labelledby="twTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="twTitle">台灣賣場的開價</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
+    <div class="info" id="twBody"></div>
+    <div class="dlg-foot"><span></span><button class="btn" type="button" data-act="close-dlg">關閉</button></div>
+  </div>
 </dialog>
 
 <!-- 通用確認 -->
@@ -652,6 +684,7 @@ function readSettings(s) {
     currency: line(o.currency, 6) || 'NT$',
     mode: own(MODES, o.mode) ? o.mode : 'auto',
     camera: o.camera === true,
+    tw: o.tw !== false,                          // 查台灣賣場的開價（BigGo），預設開
     lastBackupAt: validTime(o.lastBackupAt), changedAt: validTime(o.changedAt), persistAsked: o.persistAsked === true
   };
 }
@@ -705,32 +738,236 @@ function catalogUrl(it) {
   try { return 'https://www.bricklink.com/v2/catalog/catalogitem.page?' + code + '=' + encodeURIComponent(it.id); } catch (e) { return ''; }
 }
 function priceUrl(it) { const u = catalogUrl(it); return u ? u.split('#')[0] + '#T=P' : ''; }
-/* 行情：成交價的資料在 BrickLink，這個網頁拿不到數字，所以給的是查價的捷徑。
-   人偶和套組另外附上台灣賣場的搜尋（賣家多半會把編號寫在標題裡）；零件在賣場很少用編號上架，就不附了 */
-const SHOPS = [['蝦皮', 'https://shopee.tw/search?keyword='], ['露天', 'https://www.ruten.com.tw/find/?q='], ['Yahoo 拍賣', 'https://tw.bid.yahoo.com/search/auction/product?p=']];
+/* 查行情的連結：成交價的資料在 BrickLink，這個網頁拿不到數字，只能給連結。
+   人偶和套組另外附上台灣賣場的搜尋（賣家多半會把編號寫在標題裡）；零件的價格跟顏色有關，用編號搜不出範圍，就不附了 */
+/* 台灣賣場的開價：辨識出人偶或套組後，用編號向 BigGo 比價的搜尋查一次（舊式編號再查一次）。
+   - 回來的是賣家「現在的開價」，不是成交價，也不含運費；資料很薄，所以只列範圍和每一筆，不算「行情價」。
+   - BigGo 沒有公開這個服務的說明文件，隨時可能改掉：讀不到就只給連結，不重試。
+   - 回應內容一律當成不可信；商品連結只走 BigGo 自己的導購網址。 */
+const TW_API = 'https://api.biggo.com/api/v1/spa/search/', TW_SITE = 'https://biggo.com.tw';
+const TW_TTL = 30 * 60 * 1000, TW_TIMEOUT = 12000, TW_ROWS = 10;
+// 商品縮圖：BigGo 回應裡附的圖片網址，只讀 BigGo 和這幾個賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天）的圖片主機，其他一律不讀
+const TW_IMG = { 'img2.biggo.com': '/', 'img.biggo.com': '/', 'cf.shopee.tw': '/file/', 'img.yec.tw': '/ob/', 'mall.iopenmall.tw': '/website/uploads_product/', 'tshop.r10s.com': '/' };
+function twImg(u) { const p = httpsUrl(u); return p && !p.port && own(TW_IMG, p.hostname) && p.pathname.indexOf(TW_IMG[p.hostname]) === 0 ? p.href : ''; }      // 只收預設的連接埠
+const twKnown = Object.create(null), twPending = Object.create(null);
+function twQuery(it) {
+  if (!it || typeof it.id !== 'string') return null;
+  if (it.type === 'fig') {
+    const m = /^([a-z]{2,6})(\d{2,5})([a-z]?)$/i.exec(it.id);
+    if (!m) return null;
+    const no = it.id.toLowerCase(), alt = oldNo(no), d = m[2].replace(/^0+(?=\d)/, ''), sfx = m[3].toLowerCase();
+    // 標題裡的寫法補幾個 0 都算，結尾的版本字母（sw0001a 的 a）賣家常常省略
+    return { key: 'fig:' + no, kind: 'fig', no: no, alt: alt, qs: alt ? ['LEGO ' + no, 'LEGO ' + alt] : ['LEGO ' + no],
+      own: new RegExp('(^|[^a-z0-9])' + m[1] + '0*' + d + (sfx ? sfx + '?' : '') + '(?![a-z0-9])', 'i') };
+  }
+  if (it.type === 'set') {
+    const m = /^(\d{4,7})(-\d{1,2})?$/.exec(it.id);
+    // 套組編號後面的 -1 賣場上沒有人寫，帶著查只會查到不相干的零件
+    return m ? { key: 'set:' + m[1], kind: 'set', no: m[1], alt: '', qs: ['LEGO ' + m[1]], own: new RegExp('(^|\\D)' + m[1] + '(?!\\d)'), name: typeof it.name === 'string' ? it.name.toLowerCase() : '' } : null;
+  }
+  return null;
+}
+function twSearchUrl(text) { return TW_SITE + '/s/' + encodeURIComponent(text) + '/'; }
+function twMoney(v) { return 'NT$' + Math.round(v).toLocaleString('zh-TW'); }
+// 標題裡看得出「可能不是完整一隻／一盒」的字眼。寧可多標：被標的還是會列出來，只是不算進價格範圍
+const TW_PART = /身體|身体|軀幹|上半身|下半身|頭部|人頭|單頭|腿部|腳部|手臂|單售|補件|無人偶|不含人偶|(?:^|[^有含附帶带無无缺])配件(?![齊齐全完])|零件(?![齊齐全完都])|973p|973c|3626[a-c]?p|[0-9c]pb\d{2}/i;
+const TW_OTHER = /鑰匙圈|钥匙|吊飾|磁鐵|貼紙|同款|相容|兼容|副廠|非樂高|第三方|國產|仿製|MOC|客訂|客製|訂製|定製|樂拼|博樂|lepin|展示盒|收納盒|防塵|亞克力|壓克力|压克力|燈組|燈飾|說明書|空盒|手錶|周邊|周边/i;
+const TW_LOT = /集合|共\s*\d+\s*[只隻個款]|一組|整組|全套|整套|任選|合售|\d+\s*[只隻]裝|載具/i;
+const TW_SETJUNK = /展示盒|收納盒|亞克力|壓克力|压克力|防塵|防灰|燈組|燈飾|燈光|帶燈|相容|兼容|副廠|MOC|鑰匙圈|說明書|空盒|貼紙|底板|支架|適用|拆賣|單售|無人偶|不含人偶|(?:^|[^含附有帶带])人偶(?![齊齐全完都])|人仔|零件(?![齊齐全完都])|积木|拼装/i;
+const TW_ANYNO = /(^|[^a-z0-9])([a-z]{2,4}\d{3,4}[a-z]?)(?![a-z0-9])/gi;
+const TW_SETNO = /(?:^|[^\d$])\d{4,7}(?![\da-z片年元])/gi;      // 套組編號的樣子；$20000、9036pcs、9036片、2020年 這種不算
+function twFlag(t, q) {
+  if (q.kind === 'set') {
+    if (TW_SETJUNK.test(t) || TW_PART.test(t)) return '周邊、拆賣或相容品';
+    // 賣零件和人偶的會把「出自哪幾盒」全寫進標題：另外還有三個以上的編號就不是整盒（「非 21322 21323」是賣家引流用的，不算）
+    const nos = (t.split(/非\s*(?=\d)/)[0].match(TW_SETNO) || []).map(s => s.replace(/^\D/, '')).filter((s, i, a) => s !== q.no && a.indexOf(s) === i);
+    if (nos.length >= 3) return '標題裡還有別的編號';
+    if (/^30\d{3}$|^\d{6,7}$/.test(q.no)) return '';      // 袋裝和贈品整包就是一隻人偶，標題有人偶編號很正常
+  } else {
+    if (TW_PART.test(t)) return '可能只是零件';
+    if (TW_OTHER.test(t)) return '周邊或相容品';
+    if (TW_LOT.test(t)) return '和別的東西合售';
+  }
+  let m;
+  TW_ANYNO.lastIndex = 0;
+  while ((m = TW_ANYNO.exec(t))) {                  // 標題裡還有別的人偶編號：多半是幾隻一起賣；套組的標題裡有，賣的多半是那一隻
+    TW_ANYNO.lastIndex = m.index + m[1].length + m[2].length;
+    const tok = m[2].toLowerCase();
+    // 標題被賣場截斷、最後剩下自己編號的前半段（sw547 sw054），或套組名字裡本來就有的型號（Shelby GT500），都不算
+    if ((TW_ANYNO.lastIndex === t.length && (q.no.indexOf(tok) === 0 || q.alt.indexOf(tok) === 0)) || (q.name && q.name.indexOf(tok) >= 0)) continue;
+    if (!/^(lego|nt)/.test(tok) && !q.own.test(' ' + tok + ' ')) return '標題裡還有別的編號';      // LEGO7261、NT2999 不是人偶編號
+  }
+  if (/[a-z]{2,4}\d{3,4}[a-z]?\s*[\/、]\s*0?\d{3}(?![a-z0-9])/i.test(t)) return '標題裡還有別的編號';      // 「poc001/008/014」
+  return '';
+}
+let twNorm = null;
+try { twNorm = new RegExp('[^\\p{L}\\p{N}]+', 'gu'); } catch (e) {}      // 舊瀏覽器不認得這種寫法就退回只去空白
+function twSame(t) { return t.toLowerCase().replace(twNorm || /\s+/g, ''); }
+function twRows(q, got) {
+  const seen = Object.create(null), rows = [];
+  got.forEach(j => {
+    if (j.is_suggest_query === true) return;        // BigGo 找不到時會自己換一個字去搜，那種回應整個不要
+    j.list.slice(0, 60).forEach(x => {
+      if (!x || typeof x !== 'object' || x.is_ad === true || x.is_expired === true || x.is_notfound === true || x.is_adult === true) return;
+      const title = line(x.title, 140), price = num(x.price);
+      if (!title || x.currency !== 'TWD' || !(price > 0) || !(price < 1e8)) return;
+      const t = typeof title.normalize === 'function' ? title.normalize('NFKC') : title;
+      if (!q.own.test(t) || (q.kind === 'set' && !/lego|樂高|乐高/i.test(t))) return;
+      const oid = line(x.oid, 60), id = line(x.nindex, 40) + ':' + oid;
+      if (oid) { if (seen[id]) return; seen[id] = true; }      // 沒有商品代號就不靠它去重，後面還有標題和賣家那一關
+      const st = x.store && typeof x.store === 'object' ? x.store : {}, sh = x.shop && typeof x.shop === 'object' ? x.shop : {}, mu = x.multiple && typeof x.multiple === 'object' ? x.multiple : {};
+      let why = twFlag(t, q);
+      if (!why && price >= 99999) why = '價格像是佔位用的';
+      if (!why && num(mu.min_price) > 0 && num(mu.max_price) > num(mu.min_price) * 1.5) why = '多種規格，價差很大';
+      rows.push({ title: title, price: price, store: line(st.name, 12) || '賣場', seller: line(sh.username, 30) || line(sh.name, 30), off: x.is_offline === true, why: why,
+        // 只接受 BigGo 回傳的站內導購路徑
+        url: typeof x.affurl === 'string' && /^\/r\/\?[\x21-\x7e]{1,1800}$/.test(x.affurl) ? TW_SITE + x.affurl : '', img: twImg(x.image) });
+    });
+  });
+  return rows.sort((a, b) => a.price - b.price);
+}
+function twSummary(q, got) {
+  const dd = Object.create(null);
+  // 標題和價錢一模一樣、或同一個賣家同一個價錢的，只算一筆
+  const rows = twRows(q, got).filter(r => {
+    const k1 = 't|' + twSame(r.title) + '|' + r.price + '|' + r.off, k2 = r.seller ? 's|' + r.store + '|' + r.seller.toLowerCase() + '|' + r.price + '|' + r.off : '';
+    if (dd[k1] || (k2 && dd[k2])) return false;
+    dd[k1] = true; if (k2) dd[k2] = true;
+    return true;
+  });
+  let use = rows.filter(r => !r.off && !r.why);
+  if (use.length >= 4) {                            // 四筆以上才看得出誰離群
+    const p0 = use.map(r => r.price), m0 = p0.length % 2 ? p0[(p0.length - 1) / 2] : (p0[p0.length / 2 - 1] + p0[p0.length / 2]) / 2;
+    use.forEach(r => { if (r.price < m0 * 0.25 || r.price > m0 * 4) r.why = '價格和其他幾筆差很多'; });
+    use = use.filter(r => !r.why);
+  }
+  const p = use.map(r => r.price), n = p.length;
+  return { at: tick(), when: Date.now(), n: n, min: n ? p[0] : 0, max: n ? p[n - 1] : 0,
+    med: n >= 4 ? (n % 2 ? p[(n - 1) / 2] : (p[n / 2 - 1] + p[n / 2]) / 2) : 0,
+    use: use.slice(0, TW_ROWS), odd: rows.filter(r => !r.off && r.why).slice(0, TW_ROWS), off: rows.filter(r => r.off).slice(0, TW_ROWS),
+    nOdd: rows.filter(r => !r.off && r.why).length, nOff: rows.filter(r => r.off).length,
+    cut: got.some(j => j.is_suggest_query !== true && num(j.total) > j.list.filter(x => !(x && x.is_ad === true)).length), part: got.length < q.qs.length };
+}
+// 有一種寫法沒查到的結果先拿來顯示，但不算查過了：下次掃描再查一次
+function twFresh(key) { const d = twKnown[key]; return !!d && !d.part && tick() - d.at < TW_TTL; }
+function twFetch(text) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctl) ctl.abort(); }, TW_TIMEOUT);
+  // 只能是不帶自訂標頭、不帶 cookie 的 GET；m=cp 是 BigGo 網站「自選」分頁的查法，實測這種回應都允許別的網頁讀取
+  return fetch(TW_API + encodeURIComponent(text) + '/product?m=cp', { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined })
+    .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(j => { clearTimeout(timer); return j && typeof j === 'object' && j.result === true && Array.isArray(j.list) ? j : null; }, () => { clearTimeout(timer); return null; });
+}
+function loadTw(q) {
+  if (twFresh(q.key)) return Promise.resolve(twKnown[q.key]);
+  if (twPending[q.key]) return twPending[q.key];
+  const got = [];
+  let chain = Promise.resolve();                     // 一種寫法查完再查下一種，不同時送，也不重試
+  // 查到一半開價被關掉：還沒送的寫法不再送出去，這次不留結果。最後一個請求送出去之後才關的，回來的結果照樣收下（沒有多送東西，之後再打開也不用重查）
+  q.qs.forEach(text => { chain = chain.then(() => { if (!settings.tw) throw new Error('off'); return twFetch(text); }).then(j => { if (j) got.push(j); }); });
+  return (twPending[q.key] = chain.then(() => got.length ? (twKnown[q.key] = twSummary(q, got)) : null, () => null)
+    .then(v => { delete twPending[q.key]; return v; }));
+}
+function twFor(c) { const top = c && c.status === 'done' && c.items[0]; return settings.tw && top ? twQuery(top) : null; }
+// 掃描完成（或打開一筆紀錄）之後查第一名的開價；查到了只換卡片上那一列，其他東西不動
+function lookUpTw(c) {
+  const q = twFor(c);
+  if (!q || twFresh(q.key)) return;
+  c.twError = false;
+  loadTw(q).then(v => {
+    const now = twFor(c);
+    if (!now || now.key !== q.key) return;          // 這個結果已經被重掃換掉了
+    c.twError = !v;
+    if (current !== c || cropping) return;
+    const row = $('#results .twrow'), a = document.activeElement;
+    if (!row) { renderResults(); return; }
+    const had = row.contains(a);
+    row.outerHTML = twHtml(c, c.items[0]);
+    if (had) { const b = $('#results .twrow .btn'); if (b) b.focus({ preventScroll: true }); else focusIfLost('#resHead'); }
+    // 辨識結果才剛送去朗讀：隔一下再報價錢，不要把它蓋掉；等的這段時間畫面換了就不報
+    if (v && v.n) {
+      const mine = c.twSay = (c.twSay || 0) + 1;      // 同一筆結果有兩個查詢在等（開關關了又開）時，只有最後一個會報
+      const say = () => {
+        const t = twFor(c);
+        if (c.twSay !== mine || current !== c || !t || t.key !== q.key || cropping || view !== 'scan' || document.querySelector('dialog[open]')) return;
+        const wait = 2500 - (tick() - srAt);
+        if (wait > 0) { setTimeout(say, wait); return; }      // 等的時候同一張照片又重掃出結果、送了新的一句去朗讀：從那一句重新等起
+        announce((v.cut ? 'BigGo 第一頁的開價 ' : '台灣賣場開價 ') + twMoney(v.min) + (v.max > v.min ? ' 到 ' + twMoney(v.max) : '') + '，' + v.n + ' 筆在賣');
+      };
+      setTimeout(say, Math.max(0, 2500 - (tick() - srAt)));
+    }
+  });
+}
+function twRange(d) { return d.min === d.max ? twMoney(d.min) : twMoney(d.min) + '～' + Math.round(d.max).toLocaleString('zh-TW'); }
+// 卡片上固定高度的一列：查詢前後高度不變，底下的按鈕才不會在手指底下移位
+function twHtml(c, top) {
+  const q = settings.tw ? twQuery(top) : null;
+  if (!q) return '';
+  const d = twKnown[q.key], go = '<a class="btn small" href="' + esc(twSearchUrl(q.qs[0])) + '" target="_blank" rel="noopener noreferrer">到 BigGo 找 ↗</a>';
+  const row = (big, sm, btn) => '<div class="twrow"><span class="txt' + (big ? '' : ' solo') + '">' + (big ? '<span class="big">' + big + '</span>' : '') + '<span class="sm">' + sm + '</span></span>' + btn + '</div>';
+  if (!d) return c.twError ? row('', '讀不到台灣賣場的開價，可以到 BigGo 看。', go) : row('', '查台灣賣場的開價…', '');
+  const what = q.kind === 'set' ? '完整一盒' : '完整一隻', open = '<button class="btn small" type="button" data-act="tw-open">看開價</button>';
+  // BigGo 還有下一頁沒看時，範圍和筆數只是第一頁的，要講明
+  if (d.n) return row(twRange(d), (d.cut ? 'BigGo 第一頁的開價・' : '台灣賣場開價・') + (d.n >= 4 ? d.n + ' 筆在賣・中位數 ' + twMoney(d.med) : d.n > 1 ? d.n + ' 筆在賣，筆數少僅供參考' : '只找到 1 筆在賣，不能當行情'), open);
+  if (d.nOdd || d.nOff) return row('', '沒找到確定是' + what + '又還在賣的。另有 ' + [d.nOdd ? d.nOdd + ' 筆不確定' : '', d.nOff ? d.nOff + ' 筆已下架' : ''].filter(Boolean).join('、') + '。', open);
+  return row('', d.part ? '有一種編號寫法這次沒查到，另一種沒找到商品。' : '台灣賣場沒找到標題有「' + esc(q.no) + '」的商品。', go);
+}
+function twList(rows, cls) {
+  return '<ul class="tlist' + (cls ? ' ' + cls : '') + '">' + rows.map(x => {
+    const inner = thumbHtml(x.img, 'thumb sm', true) + '<span><span class="pr">' + twMoney(x.price) + '</span> <span class="st">' + esc(x.store) + '</span>' +
+      (x.why ? ' <span class="why">' + x.why + '</span>' : '') + '<span class="nm">' + esc(x.title) + '</span>' + (x.seller ? '<span class="sub">賣家：' + esc(x.seller) + '</span>' : '') + '</span>';
+    return '<li>' + (x.url ? '<a class="tl" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer nofollow">' + inner + '<span class="sr-only">（在新分頁經由 BigGo 開啟賣場頁面）</span></a>' : '<div class="tl">' + inner + '</div>') + '</li>';
+  }).join('') + '</ul>';
+}
+function openTw() {
+  const top = current && current.status === 'done' && current.items[0], q = settings.tw && top ? twQuery(top) : null, d = q ? twKnown[q.key] : null;
+  if (!d || !(d.n || d.nOdd || d.nOff)) return;
+  const hm = fmtTime(d.when), what = q.kind === 'set' ? '完整一盒' : '完整一隻';      // 今天查的寫「今天 HH:MM」，隔天以後帶日期
+  const more = (n, shown) => n > shown ? '<p class="help">還有 ' + (n - shown) + ' 筆比較貴的沒有列出，可以到 BigGo 看。</p>' : '';
+  let h = '<div class="meta"><span class="tag id">' + esc(top.id) + '</span>' + (d.n ? '<span class="tag">' + d.n + ' 筆在賣</span><span class="tag">' + twRange(d) + '</span>' : '') + '</div>' +
+    '<p class="help">標題裡寫著「' + esc(q.no) + '」' + (q.alt ? '或「' + esc(q.alt) + '」' : '') + '的商品，由便宜到貴。這些是賣家現在的開價，不是成交價，也不含運費；請看標題和縮圖確認是不是你要的那一款，沒有縮圖的要點進賣場看。' +
+    (d.cut ? '商品很多，只看了 BigGo 排在最前面的一頁。' : '') + (d.part ? '有一種編號寫法這次沒查到，結果可能不全。' : '') + '</p>';
+  if (d.n) h += '<h3>在賣的（' + d.n + '）</h3>' + twList(d.use) + more(d.n, d.use.length);
+  if (d.nOdd) h += '<h3>可能不是' + what + '（' + d.nOdd + '）</h3><p class="help">從標題看可能是零件、多個合售、周邊，或價格明顯離群' + (d.n ? '，沒有算進上面的價格範圍' : '') + '。</p>' + twList(d.odd) + more(d.nOdd, d.odd.length);
+  if (d.nOff) h += '<h3>已下架（' + d.nOff + '）</h3><p class="help">這些商品已經下架，價格是當時的開價，不代表有成交。</p>' + twList(d.off, 'off') + more(d.nOff, d.off.length);
+  h += '<div class="row"><a class="btn small" href="' + esc(twSearchUrl(q.qs[0])) + '" target="_blank" rel="noopener noreferrer">在 BigGo 看全部 ↗</a>' +
+    (q.alt ? '<a class="btn small" href="' + esc(twSearchUrl(q.qs[1])) + '" target="_blank" rel="noopener noreferrer">BigGo（' + esc(q.alt) + '） ↗</a>' : '') + '</div>' +
+    '<p class="help">資料來源：<a href="' + TW_SITE + '/" target="_blank" rel="noopener noreferrer">BigGo 比價 ↗</a>，' + hm + ' 查詢。價格由各賣場提供，以賣場頁面為準；點商品會經由 BigGo 開啟賣場頁面。</p>';
+  $('#twBody').innerHTML = h;
+  if (openDialog($('#dlgTw'))) $('#dlgTw').scrollTop = 0;
+}
+const SHOPS = [['BigGo 比價', 'https://biggo.com.tw/s/', '/'], ['蝦皮', 'https://shopee.tw/search?keyword='], ['露天', 'https://www.ruten.com.tw/find/?q='], ['Yahoo 拍賣', 'https://tw.bid.yahoo.com/search/auction/product?p=']];
+// 人偶編號從 3 位數改成 4 位數之後（sw585 → sw0585），賣場上兩種寫法都有人用，搜到的商品完全不同
+function oldNo(no) { const m = /^([a-z]{2,5})0(\d{3})([a-z]?)$/i.exec(no); return m ? m[1] + m[2] + m[3] : ''; }
+// 台灣賣場排前面（BigGo 一次比好幾家），BrickLink 的全球成交價放最後
 function marketLinks(it) {
   const out = [], pu = priceUrl(it);
-  if (pu) out.push({ label: 'BrickLink 成交價', url: pu });
   if (it.type === 'fig' || it.type === 'set') {
     const no = it.type === 'set' ? it.id.replace(/-\d{1,2}$/, '') : it.id;
-    let kw = '';
-    try { kw = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(no) ? encodeURIComponent('LEGO ' + no) : ''; } catch (e) {}
-    if (kw) SHOPS.forEach(sh => out.push({ label: sh[0], url: sh[1] + kw }));
+    if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(no)) {
+      const kw = encodeURIComponent('LEGO ' + no), alt = it.type === 'fig' ? oldNo(no) : '';
+      SHOPS.forEach((sh, i) => {
+        out.push({ label: sh[0], url: sh[1] + kw + (sh[2] || ''), tw: true });
+        if (!i && alt) out.push({ label: 'BigGo（' + alt + '）', url: sh[1] + encodeURIComponent('LEGO ' + alt) + sh[2], tw: true, alt: alt });
+      });
+    }
   }
+  if (pu) out.push({ label: 'BrickLink 成交價', url: pu, bl: true });
   return out;
 }
-const MARKET_TIP = { bl: 'BrickLink 是全球近 6 個月的成交價，分全新和二手', tw: '蝦皮、露天、Yahoo 是台灣賣家現在的開價' };
+const MARKET_TIP = { tw: 'BigGo 一次比蝦皮、露天、Yahoo 等台灣賣場現在的開價（不是成交價）', bl: 'BrickLink 是全球近 6 個月的成交價，分全新和二手' };
 function marketNote(list, owned) {
-  const bl = list.some(x => x.label.indexOf('BrickLink') === 0), tw = list.length > (bl ? 1 : 0);
-  return [bl ? MARKET_TIP.bl : '', tw ? MARKET_TIP.tw : ''].filter(Boolean).join('；') + '。' + (owned ? '查到之後按上面的「填單價、新舊與備註」記下來。' : '');
+  const bl = list.some(x => x.bl), tw = list.some(x => x.tw), alt = (list.find(x => x.alt) || {}).alt;
+  return [tw ? MARKET_TIP.tw : '', alt ? '有些賣家把編號寫成 ' + esc(alt) + '，兩種都查才齊' : '', bl ? MARKET_TIP.bl : ''].filter(Boolean).join('；') + '。' +
+    (owned ? '查到之後按上面的「填單價、新舊與備註」記下來' + (bl ? '；BrickLink 的幣別可能不一樣，要自己換算' : '') + '。' : '');
 }
 function marketBtns(list) {
-  return list.map(x => '<a class="btn small" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + x.label + ' ↗</a>').join('');
+  return list.map(x => '<a class="btn small" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.label) + ' ↗</a>').join('');
 }
 // 結果卡片上的「查行情」：內容只跟這一筆是什麼有關，不用等任何查詢，所以高度一開始就定了
 function marketHtml(it, owned) {
   const list = marketLinks(it);
-  return list.length ? '<div class="market"><span class="lbl">查行情</span>' + marketBtns(list) + '</div><p class="note market-note">' + marketNote(list, owned) + '</p>' : '';
+  return list.length ? '<div class="market" role="group" aria-labelledby="mkLbl"><span class="lbl" id="mkLbl">查行情</span>' + marketBtns(list) + '</div><p class="note market-note">' + marketNote(list, owned) + '</p>' : '';
 }
 function thumbHtml(img, cls, lazy) {
   return img
@@ -787,10 +1024,11 @@ function toast(msg, actLabel, actFn, ms) {
     toastHover = false; clearTimeout(toastTimer); el.classList.remove('on');
   });
 })();
-let srTimer = 0;
+let srTimer = 0, srAt = -1e9;             // srAt：上一句是什麼時候送去朗讀的
 function announce(msg) {
   const el = $('#sr');
   clearTimeout(srTimer);                 // 還沒唸出來的舊訊息直接作廢，只留最新的
+  srAt = tick();
   el.textContent = '';
   srTimer = setTimeout(() => { el.textContent = msg; }, 60);
 }
@@ -840,11 +1078,14 @@ function keepFocus(fn) {
     if (a.dataset.key != null) sel += '[data-key="' + q(a.dataset.key) + '"]';
     if (a.dataset.i != null) sel += '[data-i="' + q(a.dataset.i) + '"]';
   } else if (a && a.id && /^[A-Za-z][\w-]*$/.test(a.id)) sel = '#' + a.id;                 // 結果的標題（#resHead）
-  else if (a && a.tagName === 'A' && a.getAttribute('href')) sel = 'a[href="' + q(a.getAttribute('href')) + '"]';
+  else if (a && a.tagName === 'A' && a.getAttribute('href')) sel = (a.closest('.twrow') ? '.twrow ' : a.closest('.market') ? '.market ' : '') + 'a[href="' + q(a.getAttribute('href')) + '"]';      // 開價那一列和「查行情」各有一個同網址的連結
   // 焦點在結果區的標題或連結上（不是按鈕）：重畫後找不回原本那個，就放回結果標題，不要掉到 <body>
   const plain = !!a && a !== document.body && !(a.dataset && a.dataset.act) && $('#results').contains(a);
   fn();
-  if (sel && !a.isConnected) { const n = $('main ' + sel); if (n && !n.disabled) n.focus({ preventScroll: true }); }
+  if (sel && !a.isConnected) {
+    const n = Array.prototype.find.call(document.querySelectorAll('main ' + sel), x => !x.disabled && x.getClientRects().length);
+    if (n) n.focus({ preventScroll: true });
+  }
   if (plain && !a.isConnected && (!document.activeElement || document.activeElement === document.body)) { const h = $('#resHead'); if (h) h.focus({ preventScroll: true }); }
 }
 // LINE、Facebook、Instagram 等 App 的內建瀏覽器（尤其 Android）多半存不了下載檔，而且網頁無從得知有沒有存成功
@@ -1029,7 +1270,7 @@ async function runScan() {
   const ctl = new AbortController(); scanAbort = ctl;
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   c.mode = settings.mode;
-  c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = '';
+  c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = ''; c.figError = false; c.twError = false;
   renderScan(); announce('辨識中');
   try {
     const f = c.full, r = c.crop || { x: 0, y: 0, w: 1, h: 1 };
@@ -1049,7 +1290,7 @@ async function runScan() {
   } finally { clearTimeout(timer); }
   if (seq !== scanSeq || current !== c) return;
   renderScan();
-  lookUpFig(c);
+  lookUpFig(c); lookUpTw(c);
   if (view === 'history') renderHistory();
   if (c.status === 'error') announce('這次沒掃成功。' + c.error);
   else if (!c.items.length) announce('找不到符合的項目' + (c.more.length ? '。另外列出 ' + c.more.length + ' 個相似度偏低的候選' : ''));
@@ -1161,7 +1402,11 @@ const catalogReady = (location.protocol === 'http:' || location.protocol === 'ht
   if (!m || typeof m !== 'object' || !(num(m.figs) > 0)) return;
   catalog = { updated: /^\d{4}-\d{2}-\d{2}$/.test(m.updated) ? m.updated : '' };
   // 目錄比第一次掃描還晚到時才需要補畫；畫面會多出一列，所以這一瞬間不收點擊
-  if (current && current.status === 'done') { if (!cropping) { guardTaps(); renderResults(); } lookUpFig(current); }
+  if (current && current.status === 'done') {
+    const top = current.items[0];
+    if (!cropping && top && top.type === 'fig') { if (view === 'scan') guardTaps(); renderResults(); }
+    lookUpFig(current);
+  }
 });
 // 掃描完成（或打開一筆紀錄）之後，查第一名的目錄資料，查到了再重畫
 function lookUpFig(c, retry) {
@@ -1399,7 +1644,7 @@ function drawResults() {
     '<button class="btn primary" type="button" data-act="add" data-i="0">' + (n ? '再加 1 個（已有 ' + n + '）' : '加入收藏') + '</button>' +
     (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">' + (catalog && top.type === 'fig' ? '到 BrickLink 看 ↗' : '看詳細資料 ↗') + '</a>' : '') +
     (n ? '<button class="btn" type="button" data-act="edit" data-key="' + esc(top.type + ':' + top.id) + '">填單價、新舊與備註</button>' : '') +
-    '</div>' + marketHtml(top, n > 0) + factsHtml(c, top) + colorsHtml(c, top) + '</article>';
+    '</div>' + twHtml(c, top) + marketHtml(top, n > 0) + factsHtml(c, top) + colorsHtml(c, top) + '</article>';
   if (close) h += '<p class="note">第二名的分數很接近，常見於同一個角色的不同版本。請對照圖片確認是哪一款。</p>';
   if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。' + (live ? '可以試試：' : '') + '</p>' + tips;
   if (c.items.length > 1) {
@@ -1547,7 +1792,9 @@ function openEdit(key) {
   $('#btnItemDelete').hidden = !r;
   $('#itemErr').hidden = true;
   const ml = r ? marketLinks(r) : [];
-  $('#iLinks').innerHTML = ml.length ? '查行情：' + ml.map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + x.label + ' ↗</a>').join('・') : '';
+  $('#iLinks').hidden = !ml.length;
+  $('#iLinks').style.visibility = '';
+  $('#iLinks').innerHTML = ml.length ? '<span class="help" style="width:100%">查行情</span>' + marketBtns(ml) : '';
   // 目錄裡有這一款時，在視窗最底下多一顆按鈕（放最底下，出現時才不會把上面的欄位往下推）
   const slot = $('#iInfo'), k = editing.key;
   const fill = f => {
@@ -1564,6 +1811,12 @@ function openEdit(key) {
   }
   openDialog($('#dlgItem'));
 }
+function editLinksFresh() {
+  const r = editing && editing.key ? collection.find(x => x.key === editing.key) : null;
+  $('#iLinks').style.visibility = !r || (line($('#iId').value, 60) === r.id && $('#iType').value === r.type) ? '' : 'hidden';
+}
+$('#iId').addEventListener('input', editLinksFresh);
+$('#iType').addEventListener('change', editLinksFresh);
 $('#formItem').addEventListener('submit', e => {
   e.preventDefault();
   const err = $('#itemErr'), fail = m => { err.textContent = m; err.hidden = false; };
@@ -1649,7 +1902,7 @@ function openHistory(i) {
   dropCurrent();
   current = { full: null, url: hst.thumb, crop: null, mode: hst.mode, status: 'done', items: hst.items.slice(), bbox: null, error: '', at: hst.at, fromHistory: true };
   if (hst.thumb) $('#shotImg').src = hst.thumb; else $('#shotImg').removeAttribute('src');
-  lookUpFig(current);
+  lookUpFig(current); lookUpTw(current);
   if (location.hash === '#scan') route(); else location.hash = '#scan';
 }
 
@@ -1759,7 +2012,7 @@ async function importText(raw) {
 
 /* ===================== 設定 ===================== */
 function openSettings() {
-  $('#sCur').value = settings.currency; $('#sApi').value = settings.api;
+  $('#sCur').value = settings.currency; $('#sApi').value = settings.api; $('#sTw').checked = settings.tw;
   $('#setErr').hidden = true; $('#apiTestMsg').textContent = '';
   openDialog($('#dlgSettings'));
 }
@@ -1767,9 +2020,11 @@ $('#formSettings').addEventListener('submit', e => {
   e.preventDefault();
   const api = parseApi($('#sApi').value), err = $('#setErr');
   if (!api) { err.textContent = '服務網址要以 https:// 開頭。'; err.hidden = false; return; }
-  settings.api = api; settings.currency = line($('#sCur').value, 6) || 'NT$';
+  const twWas = settings.tw;
+  settings.api = api; settings.currency = line($('#sCur').value, 6) || 'NT$'; settings.tw = $('#sTw').checked;
   const saved = saveSettings();
   $('#dlgSettings').close(); refresh();
+  if (!twWas && settings.tw && current) lookUpTw(current);      // 剛打開開關才補查；只是改別的設定不會再問 BigGo
   if (saved) toast('設定已儲存');
   else toast('設定沒有存成功：瀏覽器的儲存空間滿了或被停用，重新開啟網頁後會恢復原狀。', null, null, 10000);
 });
@@ -1849,12 +2104,13 @@ const actions = {
   'crop-clear': () => { if (!current) return; current.crop = null; runScan(); },
   'add': el => { const it = current && current.items[Number(el.dataset.i)]; if (it) addToCollection(it); },
   'add-more': el => { const it = current && current.more && current.more[Number(el.dataset.i)]; if (it) addToCollection(it); },
-  'more-toggle': () => { if (!current) return; current.moreOpen = !current.moreOpen; if (!current.moreOpen) guardTaps(); renderResults(); },      // 收起來頁面會變短、整個往下移
+  'more-toggle': () => { if (!current) return; current.moreOpen = !current.moreOpen; guardTaps(); renderResults(); },      // 連點兩下不能開了又關；收起來頁面還會變短、整個往下移
   'more-tab': el => { if (!current) return; if (current.moreTab !== el.dataset.i) guardTaps(); current.moreTab = el.dataset.i; renderResults(); },
   'info': () => {
     const top = current && current.status === 'done' && current.items[0], f = top && figKnown[top.id.toLowerCase()];
     if (f) openInfo(top, f);
   },
+  'tw-open': () => openTw(),
   'info-retry': () => { if (!current) return; current.figError = false; renderResults(); lookUpFig(current, true); focusIfLost('.facts [data-act="info"]', '#resHead'); },
   'info-row': () => {
     const r = editing && editing.key && collection.find(x => x.key === editing.key), f = r && figKnown[r.id.toLowerCase()];
@@ -1924,6 +2180,7 @@ document.addEventListener('click', e => {
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => guardTaps()));
 // 從結果卡片打開的編輯視窗關掉後（移除了那一筆，或卡片中途被重畫過），原本的按鈕可能不在了
 $('#dlgItem').addEventListener('close', () => { if (view === 'scan') focusIfLost('.match [data-act="edit"]', '.match [data-act="add"]', '#resHead'); });
+$('#dlgTw').addEventListener('close', () => { if (view === 'scan') focusIfLost('.twrow [data-act="tw-open"]', '#resHead'); });
 $('#dlgInfo').addEventListener('close', () => {
   infoFig = infoItem = null;
   focusIfLost('#iInfo [data-act="info-row"]', '.facts [data-act="info"]', '#resHead');
@@ -2000,14 +2257,19 @@ window.addEventListener('storage', e => {
   if (e.storageArea !== localStorage || (e.key && e.key.indexOf(NS) !== 0)) return;
   collection = cleanRows(store.get('collection', []));
   history_ = loadHistory();
+  const twWas = settings.tw;
   settings = loadSettings();
   build = loadBuild(); buildSaved = true;
   if ($('#dlgInfo').open) {                      // 重畫後把焦點放回同一顆按鈕；焦點在「關閉」上時不用動
     const a = document.activeElement;
-    if (a && $('#infoBody').contains(a)) infoRedraw(a.dataset.act ? '[data-act="' + a.dataset.act + '"]' + (a.dataset.i != null ? '[data-i="' + Number(a.dataset.i) + '"]' : '') : '');
+    if (a && $('#infoBody').contains(a)) infoRedraw(a.dataset.act ? '[data-act="' + a.dataset.act + '"]' + (a.dataset.i != null ? '[data-i="' + Number(a.dataset.i) + '"]' : '')
+      : a.tagName === 'A' && a.getAttribute('href') ? 'a[href="' + a.getAttribute('href').replace(/["\\]/g, '\\$&') + '"]' : '');      // 連結沒有 data-act，用網址找回同一個
     else drawInfo();
   }
   syncModeChips(); refresh();
+  // 別的分頁把開價關掉了：這裡開著的清單也收起來並清空，還沒讀的縮圖就不會再去讀
+  if (twWas && !settings.tw) { $('#twBody').innerHTML = ''; if ($('#dlgTw').open) $('#dlgTw').close(); }
+  if (settings.tw && !twWas && current) lookUpTw(current);      // 別的分頁把開價打開了：這裡也要去查，不然那一列會一直停在「查台灣賣場的開價…」
 });
 
 route();
