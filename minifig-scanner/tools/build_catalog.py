@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Build the small catalogue files the scanner page reads (data/fig/*.json).
+"""Build the small catalogue files the scanner page reads (data/fig/*.json and data/set/*.json).
 
 Source: the public daily CSV files from Rebrickable (https://rebrickable.com/downloads/).
 Nothing else is contacted. Each file is downloaded at most once per run and kept in
 DOWNLOAD_DIR, so a second run on the same day does not download again.
 
-Output, keyed by the BrickLink minifigure number (the id the recognition service returns):
-  data/fig/<prefix>-<n>.json   figures whose number starts with <prefix>, 250 numbers per file;
-                               the page loads only the one file it needs
-  data/meta.json               how many figures are covered and when the data last changed
+Output:
+  data/fig/<prefix>-<n>.json   figures, keyed by the BrickLink minifigure number (the id the recognition
+                               service returns); numbers that start with <prefix>, 250 numbers per file
+  data/set/n-<n>.json          sets, keyed by set number (75810-1); 250 numbers per file
+  data/set/a-<abc>.json        sets whose number starts with a letter, by its first three letters
+  data/meta.json               how many figures and sets are covered and when the data last changed
+The page loads only the one file it needs.
 """
 import csv
 import gzip
@@ -24,8 +27,8 @@ BASE = 'https://cdn.rebrickable.com/media/downloads/'
 NEEDED = {
     'colors': ['id', 'name'],
     'parts': ['part_num', 'name', 'part_cat_id'],
-    'sets': ['set_num', 'name', 'year', 'theme_id'],
-    'minifigs': ['fig_num', 'name'],
+    'sets': ['set_num', 'name', 'year', 'theme_id', 'num_parts', 'img_url'],
+    'minifigs': ['fig_num', 'name', 'img_url'],
     'inventories': ['id', 'version', 'set_num'],
     'inventory_parts': ['inventory_id', 'part_num', 'color_id', 'quantity', 'is_spare', 'img_url'],
     'inventory_minifigs': ['inventory_id', 'fig_num', 'quantity'],
@@ -42,6 +45,10 @@ FORCE = os.environ.get('FORCE', '') == '1'          # write even when the result
 IMG_BASE = 'https://cdn.rebrickable.com/media/'      # images are stored as the path after this
 BUCKET = 250                                         # figure numbers per file
 MIN_FIGS = 5000                                      # fewer than this means a source file changed shape
+MIN_SETS = 5000
+MIN_SET_BL = 3000                                    # sets with a BrickLink number in set_mappings (5,701 in 2026-12)
+SET_FIGS_MAX = 100                                   # figures listed for one set
+KEY_OK = r'^[a-z0-9][a-z0-9._-]{0,39}$'              # the page asks only for numbers of this shape
 
 
 def fetch(name):
@@ -94,6 +101,32 @@ def shard_of(bl_id):
     return '%s-%d' % (m.group(1)[:8], (int(m.group(2)) if m.group(2) else 0) // BUCKET)
 
 
+def set_shard_of(set_id):
+    """File a set number belongs to. The page has the same rule in setShard()."""
+    m = re.match(r'([a-z]*)(\d{0,7})', set_id)
+    if m.group(1):
+        return 'a-' + m.group(1)[:3]
+    if m.group(2):
+        return 'n-%d' % (int(m.group(2)) // BUCKET)
+    return '_'
+
+
+def media_path(url):
+    """An image address as the path after IMG_BASE; anything else is left out."""
+    url = url or ''
+    path = url[len(IMG_BASE):] if url.startswith(IMG_BASE) else ''
+    return path if re.match(r'^[A-Za-z0-9._/-]{1,200}$', path) and '..' not in path else ''
+
+
+# characters that take no room on screen: soft hyphen, zero-width space and joiners, direction marks and controls, word joiner and friends, BOM
+ZERO_WIDTH = re.compile('[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]')
+
+
+def clean_name(v, n):
+    """A name as the page shows it: no invisible characters (see ZERO_WIDTH), single spaces, cut to n characters."""
+    return ' '.join(ZERO_WIDTH.sub('', v or '').split())[:n].rstrip()
+
+
 def whole(v, default=0):
     try:
         return int(float(v))
@@ -120,15 +153,19 @@ def main():
 
     # BrickLink number -> Rebrickable figures (one number can stand for several figures, e.g. two head moulds)
     known = {r['fig_num'] for r in t['minifigs']}
+    set_nums = {r['set_num'] for r in t['sets']}
     cands = {}
+    set_bl = {}      # Rebrickable set number -> the numbers BrickLink files it under, when they differ
     systems = {}
     for r in t['set_mappings']:
         system = (r.get('ext_system') or '').strip().upper()
         systems[system] = systems.get(system, 0) + 1
         rb = (r.get('set_num') or '').strip()
         ext = (r.get('ext_id') or '').strip().lower()
-        if system in ('BL', 'BRICKLINK') and rb in known and re.match(r'^[a-z0-9][a-z0-9._-]{0,39}$', ext):
+        if system in ('BL', 'BRICKLINK') and rb in known and re.match(KEY_OK, ext):
             cands.setdefault(ext, set()).add(rb)
+        elif system in ('BL', 'BRICKLINK') and rb in set_nums and ext:
+            set_bl.setdefault(rb, set()).add(ext)
     print('mapping systems: %s' % json.dumps(systems, sort_keys=True))
     print('BrickLink numbers: %d, covering %d of %d figures' % (len(cands), len(set().union(*cands.values())), len(known)))
     if len(cands) < MIN_FIGS:
@@ -183,13 +220,15 @@ def main():
             continue
         fig_parts.setdefault(owner, []).append(r)
 
-    fig_sets = {}
+    fig_sets, set_figs = {}, {}
     for r in t['inventory_minifigs']:
         if r['inventory_id'] not in newest_ids:
             continue
         owner = inv_owner.get(r['inventory_id'], '')
         if owner in sets:
             fig_sets.setdefault(r['fig_num'], {})[owner] = whole(r.get('quantity'), 1)
+            if r['fig_num'] in known:
+                set_figs.setdefault(owner, {})[r['fig_num']] = whole(r.get('quantity'), 1)
 
     # shared number: name and parts come from the figure found in the most sets (on a tie the lowest figure
     # number, whatever the row order); the sets are those of every figure that shares the number
@@ -207,15 +246,15 @@ def main():
                 merged[key] = [p['part_num'], p['color_id'], whole(p.get('quantity'), 1), img[len(IMG_BASE):] if img.startswith(IMG_BASE) else '']
         plist = sorted(merged.values(), key=lambda p: (body_order(p[0]), p[0], p[1]))[:100]
         for p in plist:
-            sh['colors'][p[1]] = colors.get(p[1], '')[:60]
-            sh['parts'][p[0]] = part_name.get(p[0], '')[:120]
+            sh['colors'][p[1]] = clean_name(colors.get(p[1], ''), 60)
+            sh['parts'][p[0]] = clean_name(part_name.get(p[0], ''), 120)
         slist, own = [], {}
         for f in cands[ext]:
             for sn, qty in fig_sets.get(f, {}).items():
                 own[sn] = own.get(sn, 0) + qty
         for sn, qty in sorted(own.items(), key=lambda kv: (whole(sets[kv[0]].get('year')), kv[0])):
             s = sets[sn]
-            slist.append([sn, s['name'][:120], whole(s.get('year')), qty])
+            slist.append([sn, clean_name(s['name'], 120), whole(s.get('year')), qty])
         years = [s[2] for s in slist if s[2]]
         # the theme most of its sets belong to; on a tie, the earliest set's
         tally = {}
@@ -224,13 +263,118 @@ def main():
             if name:
                 tally[name] = tally.get(name, 0) + 1
         theme = max(tally, key=lambda k: tally[k]) if tally else ''
-        sh['figs'][ext] = {'rb': rb, 'name': fig_row[rb]['name'][:200], 'year': min(years) if years else 0,
+        sh['figs'][ext] = {'rb': rb, 'name': clean_name(fig_row[rb]['name'], 200), 'year': min(years) if years else 0,
                            'theme': theme, 'parts': plist, 'nsets': len(slist), 'sets': slist[:40]}
+        img = media_path(fig_row[rb].get('img_url'))
+        if img:
+            sh['figs'][ext]['img'] = img
+
+    # sets: name, year, theme, piece count, picture and the figures inside.
+    # Left out: a Rebrickable "set" that BrickLink files under a number without a "-1" style ending (gear or a
+    # book there, not a set), and a number of eight digits or more (a barcode). Everything else is kept, also the
+    # gear and books for which Rebrickable knows no other BrickLink number (most have neither parts nor figures).
+    fig_bl = {}      # Rebrickable figure -> its BrickLink number (the lowest when it has several)
+    for ext, fs in cands.items():
+        for f in fs:
+            if f not in fig_bl or ext < fig_bl[f]:
+                fig_bl[f] = ext
+    set_shards, skipped = {}, {'not a set on BrickLink': 0, 'barcode': 0, 'odd number': 0}
+    # first pass: the sets that are kept, and the number BrickLink files each one under (its own when there is no other)
+    kept = {}
+    for sn in sorted(sets):
+        key = sn.lower()
+        bls = sorted(b for b in set_bl.get(sn, ()) if re.search(r'[a-z0-9]', b))      # a "?" in the source is not a number
+        if bls and not any(re.search(r'-\d+$', b) for b in bls):
+            skipped['not a set on BrickLink'] += 1
+            continue
+        # ... unless BrickLink files it under an ordinary set number (the sealed box 648663888-1 is its 71048-3)
+        if re.match(r'\d{8}', key) and not any(re.match(r'\d{1,7}-[1-9]\d?$', b) for b in bls):
+            skipped['barcode'] += 1
+            continue
+        if not re.match(KEY_OK, key):
+            skipped['odd number'] += 1
+            continue
+        other = [b for b in bls if re.search(r'-\d+$', b) and b != key and re.match(KEY_OK, b)]
+        kept[sn] = other[0] if other else key
+    # second pass: a key belongs to the set BrickLink files under that number (the page's numbers are BrickLink's);
+    # a Rebrickable number is a second key only where no set's BrickLink number is the same
+    owner = {}
+    # several Rebrickable sets under one BrickLink number (variants BrickLink does not tell apart): the one whose own
+    # number it is keeps it, otherwise the lowest
+    shared = []
+    for sn in sorted(kept, key=lambda n: (kept[n] != n.lower(), n)):
+        if kept[sn] in owner:
+            shared.append('%s (%s is %s)' % (sn, kept[sn], owner[kept[sn]]))
+        owner.setdefault(kept[sn], sn)
+    print('%d sets share their BrickLink number with another set and stay under their own number, e.g. %s' % (
+        len(shared), ', '.join(shared[:6])))
+    # a BrickLink number of a set that is left out is never handed to another set: better not found than the wrong set
+    gone = {b for sn, bls in set_bl.items() if sn not in kept for b in bls if re.search(r'-\d+$', b)}
+    for sn in sorted(kept):
+        if sn.lower() not in gone:
+            owner.setdefault(sn.lower(), sn)
+    reach = {}      # kept set -> a key that finds it (BrickLink's number first), or nothing
+    for sn in kept:
+        reach[sn] = kept[sn] if owner[kept[sn]] == sn else sn.lower() if owner.get(sn.lower()) == sn else ''
+    print('sets no key reaches: %s' % ', '.join(sorted(sn for sn in kept if not reach[sn])))
+    recs = {}
+    for sn in sorted(kept):
+        key = sn.lower()
+        s = sets[sn]
+        flist = []
+        rows = {}
+        for f, qty in sorted(set_figs.get(sn, {}).items()):
+            no = fig_bl.get(f, '')
+            shown = bl.get(no, f)      # the figure that number shows on its own page
+            if (no or f) in rows:
+                rows[no or f][2] += qty
+            else:
+                rows[no or f] = [no, clean_name(fig_row[shown]['name'], 200), qty, media_path(fig_row[shown].get('img_url'))]
+        flist = sorted(rows.values(), key=lambda r: (r[1].lower(), r[0]))
+        rec = {'name': clean_name(s['name'], 200), 'year': whole(s.get('year')), 'theme': theme_name(s.get('theme_id', '')),
+               'np': max(0, whole(s.get('num_parts'))), 'figs': flist[:SET_FIGS_MAX]}
+        if len(flist) > SET_FIGS_MAX:
+            rec['nfigs'] = len(flist)
+        img = media_path(s.get('img_url'))
+        if img:
+            rec['img'] = img
+        # BrickLink's own number for it, when it is a different one (col04-10 for 8804-10) and that key holds this
+        # very set: the page shows and links with it
+        if kept[sn] != key and owner[kept[sn]] == sn:
+            rec['bl'] = kept[sn]
+            rec['rb'] = sn
+        elif kept[sn] != key:
+            rec['blx'] = kept[sn]      # BrickLink files it under a number that shows another set here: only for the link
+        recs[sn] = rec
+    for key, sn in owner.items():
+        set_shards.setdefault(set_shard_of(key), {'sets': {}})['sets'][key] = recs[sn]
+    total_sets = sum(len(sh['sets']) for sh in set_shards.values())
+    aliases = total_sets - len(set(owner.values()))
+    # a figure's set that is left out of the set files (gear, a book) gets a 0 after it,
+    # so that the page does not offer to look that number up
+    unlisted = 0
+    for sh in shards.values():
+        for f in sh['figs'].values():
+            for st in f['sets']:
+                if reach.get(st[0]):
+                    st[0] = reach[st[0]] if owner.get(st[0].lower()) != st[0] else st[0]      # a key that finds this very set
+                else:
+                    st.append(0)
+                    unlisted += 1
+    print('sets in the figures\' lists that are not in the set files: %d' % unlisted)
+    print('sets: %d in %d files (%d of them a second number for the same set); left out: %s' % (
+        total_sets, len(set_shards), aliases, json.dumps(skipped, sort_keys=True)))
+    for probe in ('75810-1', '8804-10', 'col04-10'):
+        print('sample %s: %s' % (probe, json.dumps(set_shards.get(set_shard_of(probe), {}).get('sets', {}).get(probe), ensure_ascii=False)[:700]))
 
     total = sum(len(sh['figs']) for sh in shards.values())
     for probe in ('st003', 'sw0002'):
         print('sample %s: %s' % (probe, json.dumps(shards.get(shard_of(probe), {}).get('figs', {}).get(probe), ensure_ascii=False)[:1500]))
     bodies = {p: json.dumps(sh, ensure_ascii=False, separators=(',', ':'), sort_keys=True) for p, sh in shards.items()}
+    set_bodies = {p: json.dumps(sh, ensure_ascii=False, separators=(',', ':'), sort_keys=True) for p, sh in set_shards.items()}
+    set_sizes = sorted(((len(b.encode('utf-8')), p) for p, b in set_bodies.items()), reverse=True)
+    print('set files: %.1f MB in all; largest: %s' % (
+        sum(s for s, _ in set_sizes) / 1048576, ', '.join('%s %dKB' % (p, s // 1024) for s, p in set_sizes[:8])))
     by_size = sorted(((len(b.encode('utf-8')), p) for p, b in bodies.items()), reverse=True)
     print('%d figures in %d files, %.1f MB in all; largest: %s' % (
         total, len(bodies), sum(s for s, _ in by_size) / 1048576, ', '.join('%s %dKB' % (p, s // 1024) for s, p in by_size[:8])))
@@ -244,14 +388,17 @@ def main():
     # a source file can arrive whole and still hold only part of the data
     try:
         with open(os.path.join(OUT_DIR, 'meta.json'), encoding='utf-8') as f:
-            before = whole(json.load(f).get('figs'))
+            old_meta = json.load(f)
+        before, sets_before = whole(old_meta.get('figs')), whole(old_meta.get('sets'))
     except Exception:  # noqa: BLE001
-        before = 0
+        before, sets_before = 0, 0
     no_parts, no_sets = sum(1 for f in figs if not f['parts']), sum(1 for f in figs if not f['sets'])
     thin = [why for bad, why in (
         (total < before * 0.9, '%d figures, %d before' % (total, before)),
         (no_parts > total * 0.05, '%d figures without a parts list' % no_parts),
-        (no_sets > total * 0.1, '%d figures without a set' % no_sets)) if bad]
+        (no_sets > total * 0.1, '%d figures without a set' % no_sets),
+        (total_sets < max(MIN_SETS, sets_before * 0.9), '%d sets, %d before' % (total_sets, sets_before)),
+        (len(set_bl) < MIN_SET_BL, 'only %d sets have a BrickLink number' % len(set_bl))) if bad]
     if thin and not FORCE:
         print('The result looks incomplete (%s). Nothing written; set FORCE=1 to write it anyway.' % '; '.join(thin))
         return 1
@@ -259,23 +406,41 @@ def main():
         print('DRY_RUN: nothing written.')
         return 0
 
-    fig_dir = os.path.join(OUT_DIR, 'fig')
-    os.makedirs(fig_dir, exist_ok=True)
-    changed = 0
-    for name, body in sorted(bodies.items()):
-        path = os.path.join(fig_dir, name + '.json')
-        old = None
-        if os.path.exists(path):
-            with open(path, encoding='utf-8') as f:
-                old = f.read()
-        if old != body:
-            changed += 1
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(body)
-    for name in os.listdir(fig_dir):
-        if name.endswith('.json') and name[:-5] not in bodies:
-            changed += 1
-            os.remove(os.path.join(fig_dir, name))
+    # every changed file is first written in full under a temporary name; only when all of them are there are they
+    # put in place and the files that are no longer needed removed. A run that fails while writing changes nothing.
+    parts = []
+    try:
+        for sub, files in (('fig', bodies), ('set', set_bodies)):
+            out_dir = os.path.join(OUT_DIR, sub)
+            os.makedirs(out_dir, exist_ok=True)
+            for name, body in sorted(files.items()):
+                path = os.path.join(out_dir, name + '.json')
+                old = None
+                if os.path.exists(path):
+                    with open(path, encoding='utf-8') as f:
+                        old = f.read()
+                if old != body:
+                    parts.append((path + '.part', path))
+                    with open(path + '.part', 'w', encoding='utf-8') as f:
+                        f.write(body)
+    except BaseException:
+        for tmp, _ in parts:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise
+    for tmp, path in parts:
+        os.replace(tmp, path)
+    changed = len(parts)
+    for sub, files in (('fig', bodies), ('set', set_bodies)):
+        out_dir = os.path.join(OUT_DIR, sub)
+        for name in os.listdir(out_dir):
+            if name.endswith('.part'):      # left behind by a run that was killed
+                os.remove(os.path.join(out_dir, name))
+            elif name.endswith('.json') and name[:-5] not in files:
+                changed += 1
+                os.remove(os.path.join(out_dir, name))
     meta_path = os.path.join(OUT_DIR, 'meta.json')
     meta = {}
     if os.path.exists(meta_path):
@@ -284,12 +449,13 @@ def main():
                 meta = json.load(f)
         except Exception:  # noqa: BLE001
             meta = {}
-    if changed or meta.get('figs') != total or not meta.get('updated'):
+    if changed or meta.get('figs') != total or meta.get('sets') != total_sets or not meta.get('updated'):
         # the date moves only when the contents did, so an unchanged day makes no commit
-        meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'updated': time.strftime('%Y-%m-%d', time.localtime())}
+        meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'sets': total_sets, 'set_files': len(set_bodies),
+                'updated': time.strftime('%Y-%m-%d', time.localtime())}
         with open(meta_path, 'w', encoding='utf-8') as f:
             json.dump(meta, f, ensure_ascii=False, sort_keys=True)
-    print('wrote %d figures in %d files (%d files changed)' % (total, len(bodies), changed))
+    print('wrote %d figures in %d files and %d sets in %d files (%d files changed)' % (total, len(bodies), total_sets, len(set_bodies), changed))
     return 0
 
 
