@@ -98,6 +98,7 @@ dialog:not([open]){display:none}
 .guide i:nth-child(2){right:0; top:0; border-left:0; border-bottom:0; border-top-right-radius:10px}
 .guide i:nth-child(3){left:0; bottom:0; border-right:0; border-top:0; border-bottom-left-radius:10px}
 .guide i:nth-child(4){right:0; bottom:0; border-left:0; border-top:0; border-bottom-right-radius:10px}
+.guide i:nth-child(-n+2){top:max(0px, calc(60px - 100% * 9 / 82))}      /* 上面兩個記號讓開「關閉相機」：離畫面頂端至少 60px（框的上緣在 9%，框高是 82%） */
 .cam-off{position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:1; display:none; align-items:center; min-height:44px; padding:0 14px; border-radius:999px;
   border:1px solid rgba(255,255,255,.55); background:rgba(0,0,0,.62); color:#fff; font-size:14px; font-weight:600; white-space:nowrap}
 .stage[data-state="live"] .cam-off{display:inline-flex}
@@ -164,12 +165,12 @@ dialog:not([open]){display:none}
 .match .row{margin-top:12px; grid-column:1 / -1}
 .note{font-size:14px; color:var(--ink-2); margin-top:10px}
 .close-note{grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin-top:12px}
-.close-note span{flex:1; min-width:0}
+.close-note span{flex:1; min-width:0; overflow-wrap:anywhere}
 .close-note .btn{flex:none}
 .alts{list-style:none; margin:0; padding:0; display:grid; gap:8px}
 .alt{display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px}
 .alt .nm{font-size:15px; font-weight:600; line-height:1.35; overflow-wrap:anywhere}
-.alt .nm a{display:inline-block; padding:12px 0}
+.alt .nm a{display:inline-block; padding:12px 0; min-width:44px}
 .alt .sub{font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
 .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
 .errbox{border-color:var(--danger)}
@@ -321,8 +322,10 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 dialog{
   border:0; border-radius:18px; padding:0; background:var(--surface); color:var(--ink);
   width:min(520px, calc(100vw - 24px)); max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px);
+  overscroll-behavior:contain;
 }
 dialog::backdrop{background:rgba(0,0,0,.5)}
+@media (hover:none) and (pointer:coarse){ html:has(dialog[open]){overflow:hidden} }      /* 視窗開著時，手指在周圍變暗的地方滑，後面的頁面不跟著捲 */
 .dlg{padding:18px; display:grid; gap:14px}
 .dlg h2{font-size:18px}
 .dlg-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
@@ -910,7 +913,8 @@ function twFor(c) { const top = c && c.status === 'done' && c.items[0]; return s
 // 掃描完成（或打開一筆紀錄）之後查第一名的開價；查到了只換卡片上那一列，其他東西不動
 function lookUpTw(c) {
   const q = twFor(c);
-  if (!q || twFresh(q.key) || twSkip(c, q)) return;
+  if (!q || twFresh(q.key)) return;
+  if (twSkip(c, q)) { c.twError = !twKnown[q.key]; return; }      // 這張卡片不會再查了：記成讀不到，兩分鐘過後重畫才不會變回「查台灣賣場的開價…」
   c.twError = false;
   loadTw(q).then(v => {
     if (c.typed) { if (!v || v.part) twFailed[q.key] = tick(); else delete twFailed[q.key]; }
@@ -1022,13 +1026,13 @@ document.addEventListener('error', e => {
 }, true);
 
 // 畫面剛大幅變動（拍照、開關視窗）的一瞬間不收點擊，免得連點兩下時第二下按到剛移過來的別的按鈕
-let tapGuard = 0, lateGuard = 0;
+let tapGuard = 0, lateGuard = 0, lateAll = false;      // lateAll：這一次是整張卡片重畫（換了編號），結果區裡的全部都擋
 const tick = () => performance.now();      // 不受手機調時間影響的時鐘
 function guardTaps(ms) { tapGuard = tick() + (ms || 350); }
 // 用鍵盤操作出來的「點擊」（方向鍵換類型、Enter、空白鍵）不擋：擋的是手指按到剛移過來的東西，鍵盤沒有這個問題，擋掉反而會把剛選的類型跳回去。
 // 這種點擊緊跟在按鍵後面，而且 detail 是 0（手指和滑鼠的至少是 1）
 let keyAt = -1e9;
-['keydown', 'keyup'].forEach(n => document.addEventListener(n, () => { keyAt = tick(); }, true));
+['keydown', 'keyup'].forEach(n => document.addEventListener(n, e => { if (!e.repeat) keyAt = tick(); }, true));      // 按住不放的連發不算，不然一秒會連按幾十次
 const byKey = e => e.detail === 0 && tick() - keyAt < 100;
 // 編號查詢那一列固定在最上面，不會有東西移到手指底下；按 Enter 送出也是一次「點擊」，不能被擋掉
 document.addEventListener('click', e => { if (tick() < tapGuard && !byKey(e) && !(e.target && e.target.closest && e.target.closest('#formFind'))) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -1036,7 +1040,7 @@ document.addEventListener('click', e => { if (tick() < tapGuard && !byKey(e) && 
 document.addEventListener('click', e => {
   if (tick() >= lateGuard || byKey(e) || document.querySelector('dialog[open]')) return;
   const d = document.querySelector('#results .detail'), t = e.target;
-  if (d && t && t.nodeType === 1 && $('#results').contains(t) && (d.contains(t) || (d.compareDocumentPosition(t) & 4))) { e.preventDefault(); e.stopPropagation(); }
+  if (d && t && t.nodeType === 1 && $('#results').contains(t) && (lateAll || d.contains(t) || (d.compareDocumentPosition(t) & 4))) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 
 let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
@@ -1330,7 +1334,7 @@ async function runScan(keep) {
   const ctl = new AbortController(); scanAbort = ctl;
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   c.mode = settings.mode;
-  c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = ''; c.figError = false; c.twError = false; c.setsOpen = false;
+  c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = ''; c.figError = false; c.lostSaid = false; c.twError = false; c.setsOpen = false;
   // 換類型重掃（按的是結果上面那一列）：結果區留著原本的高度。頁面一變短，瀏覽器會把畫面拉回最上面，手指底下那一列類型就跑掉了
   if (keep === true && view === 'scan') { const rb = $('#results'), h = rb.offsetHeight; if (h) { rb.style.minHeight = h + 'px'; c.keepH = true; } }
   renderScan(); announce('辨識中');
@@ -1347,7 +1351,9 @@ async function runScan(keep) {
     c.status = 'done'; c.at = Date.now();
     pushHistory(c, src);
     // 第一名的年份、零件清單先讀進來再畫，卡片一出現就是完整的；讀太久就先畫，資料晚點補上
+    c.pre = seq;      // 還在等第一名的目錄資料：這段時間 loadMeta() 不用替它補畫，等完會自己畫
     try { await Promise.race([preloadCat(c), new Promise(res => setTimeout(res, 1500))]); } catch (e) {}
+    if (c.pre === seq) c.pre = 0;
     if (seq !== scanSeq) return;
   } catch (e) {
     if (seq !== scanSeq) return;
@@ -1358,6 +1364,7 @@ async function runScan(keep) {
   renderScan();
   lookUpCat(c); lookUpTw(c);
   if (view === 'history') renderHistory();
+  if (c.figError && c.items.length) c.lostSaid = true;      // 下面那一句已經帶著「讀不到年份和清單」：還在等的那一句不用再說
   if (c.status === 'error') announce('這次沒掃成功。' + c.error);
   else if (!c.items.length) announce('找不到符合的項目' + (c.more.length ? '。另外列出 ' + c.more.length + ' 個相似度偏低的候選' : ''));
   else announce('找到 ' + c.items.length + ' 個可能的結果，最可能是 ' + c.items[0].name + (c.items[0].score != null ? '，相似度 ' + Math.round(c.items[0].score * 100) + '%' : '') + (closeSecond(c.items) ? '。第二名的分數很接近，請對照' : '') + (c.figError ? '。' + CAT_LOST : ''));
@@ -1365,6 +1372,13 @@ async function runScan(keep) {
   // 照片把結果擠到畫面下半部以下時，捲到結果開頭（辨識類型那一列貼齊上緣），不用自己往下找
   // 結果出來時人在別的分頁：回到掃描頁再捲。正在編號那一格打字的人不捲，不然打到一半那一格會跑出畫面
   if (current === c && !cropping) { if (view !== 'scan') c.unseen = true; else if (!$('#formFind').contains(document.activeElement)) showResult(); }
+}
+// 編號那一列暫時不收點擊（它平常不受 guardTaps() 管），過後把焦點交還給 sel
+function holdFind(sel) {
+  const ff = $('#formFind');
+  ff.style.pointerEvents = 'none';
+  setTimeout(() => { ff.style.pointerEvents = ''; focusIfLost(sel); }, 350);
+  focusIfLost(sel);
 }
 function showResult() {
   const m = $('#results .match') || $('#resHead'), vis = $('.tabbar').getBoundingClientRect().top;
@@ -1499,9 +1513,11 @@ function loadEntry(kind, id) {
   }
   return K.files[sh].then(d => {
     if (d === undefined) return null;
-    let f = null;
-    try { const m = d && typeof d === 'object' ? d[K.field] : null; if (m && typeof m === 'object' && own(m, key)) f = K.clean(key, m[key], d); } catch (e) {}
+    let f = null, m = null;
+    try { m = d && typeof d === 'object' ? d[K.field] : null; if (m && typeof m === 'object' && own(m, key)) f = K.clean(key, m[key], d); } catch (e) {}
     K.known[key] = f;
+    // 人偶編號的另外幾種寫法在目錄裡也有的（pln010 和 pln0010 是不同的兩款）一起記下來：ownedRow() 才分得出收藏裡那一筆是不是同一款
+    if (kind === 'fig' && f && m && typeof m === 'object') figIds(key).forEach(v => { if (!(v in K.known) && own(m, v)) { try { K.known[v] = K.clean(v, m[v], d); } catch (e) {} } });
     // 用另一個號碼查到的套組（8804-10 → col04-10）：畫面上用的是 BrickLink 的號碼，那個號碼底下是同一筆
     if (f && f.id !== key && !(f.id in K.known)) K.known[f.id] = f;
     return f;
@@ -1519,18 +1535,20 @@ async function findEntry(kind, id) {
 }
 // 這一筆查得到哪一種目錄資料：'fig'、'set'，或查不到（''）
 function catKind(it) { return catalog && it && (it.type === 'fig' || (it.type === 'set' && catalog.sets)) ? it.type : ''; }
+let metaBusy = 0;                          // data/meta.json 還有幾個請求在路上
 function loadMeta() {
+  metaBusy++;
   const web = location.protocol === 'http:' || location.protocol === 'https:';
   if (!web) $('#formFind').hidden = true;             // 直接打開檔案時讀不到目錄，編號查詢用不了
   const ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CAT_TIMEOUT);
   return (web
     ? fetch('data/meta.json', { credentials: 'omit', signal: ctl ? ctl.signal : undefined }).then(r => r.ok ? r.json() : null).catch(() => null)
     : Promise.resolve(null)
-  ).then(m => { clearTimeout(timer); return m; }).then(m => {
+  ).then(m => { clearTimeout(timer); metaBusy--; return m; }).then(m => {
     if (catalog || !m || typeof m !== 'object' || !(num(m.figs) > 0)) return;
     catalog = { updated: /^\d{4}-\d{2}-\d{2}$/.test(m.updated) ? m.updated : '', sets: num(m.sets) > 0 };
     // 目錄比第一次掃描還晚到時才需要補畫；畫面會多出一塊，所以這一瞬間不收點擊
-    if (current && current.status === 'done' && !current.typed) {
+    if (current && current.status === 'done' && !current.typed && !current.pre) {
       if (!cropping && catKind(current.items[0])) { if (view === 'scan') guardTaps(); renderResults(); }
       lookUpCat(current);
     }
@@ -1572,25 +1590,26 @@ function lookUpCat(c, retry) {
     const swapped = useBlNumber(c);
     if (swapped) lookUpTw(c);                         // 開價也改用 BrickLink 的號碼查
     if (current !== c || cropping) return;
-    if (swapped) renderResults();
     // 只換那一塊：整張卡片重畫會把焦點從標題或連結上丟掉。按了「再試一次」的人還停在原地時，才把焦點交給換上來的內容
     const row = $('#results .detail'), a = document.activeElement;
     if (!row) { renderResults(); return; }
     const back = row.contains(a) || (retry && (a === document.body || a === $('#resHead')));
-    const h0 = row.offsetHeight, y = window.scrollY, past = row.getBoundingClientRect().bottom <= 0;
-    row.outerHTML = detailHtml(c, c.items[0]);
-    const now = $('#results .detail');
+    const h0 = row.offsetHeight, y = window.scrollY, b0 = row.getBoundingClientRect().bottom, past = b0 <= 0;
+    // 換了編號的要整張卡片重畫：開價那一列可能整個不見，這一塊上面的按鈕也會移位。先量好原本那一塊再畫
+    if (swapped) renderResults(); else row.outerHTML = detailHtml(c, c.items[0]);
+    const now = $('#results .detail'), dy = now ? Math.round(now.getBoundingClientRect().bottom - b0) : 0;      // 這一塊後面的東西往下移了多少
     // 這一塊還在畫面裡（只露出一部分也算）或更下面：它上面的東西不能動，換上來的內容從原地開始（有的瀏覽器會拿它後面的東西當基準把整頁往上捲）。
     // 已經整塊捲過去的人：眼前的東西要留在原地。瀏覽器自己穩住畫面的（位置已經變了）就不動，不會的（Safari）照這一塊長高多少補捲
     if (!past) { if (window.scrollY !== y) window.scrollTo(0, y); }
-    else if (now && window.scrollY === y && now.offsetHeight !== h0) window.scrollTo(0, y + now.offsetHeight - h0);
-    if (view === 'scan' && now && now.offsetHeight !== h0) lateGuard = tick() + 350;      // 這一塊變高了，它和底下的東西會移位
+    else if (dy && window.scrollY === y) window.scrollTo(0, y + dy);
+    if (view === 'scan' && now && (swapped || now.offsetHeight !== h0)) { lateGuard = tick() + 350; lateAll = swapped; }      // 這一塊變高了，它和底下的東西會移位
     if (back) {
       const b = $('.detail [data-act="info-retry"]') || (retry ? $('.detail h3[tabindex]') : null);
       if (b) b.focus({ preventScroll: true }); else focusIfLost('.detail h3[tabindex]', '#resHead');
     }
+    if (retry) c.lostSaid = true;                     // 「再試一次」有自己的回報，還在等的那一句不用再說
     if (retry && view === 'scan') announce(!(key in known) ? '還是讀不到，可能是網路不穩' : known[key] ? '年份和清單已經補上' : '目錄裡還沒有這一款的資料');
-    else if (!retry && c.figError && view === 'scan') announceSoon(CAT_LOST, () => current === c && c.figError && view === 'scan' && !cropping);
+    else if (!retry && c.figError && !c.lostSaid && view === 'scan') announceSoon(CAT_LOST, () => current === c && c.figError && !c.lostSaid && view === 'scan' && !cropping && (c.lostSaid = true));
   });
 }
 
@@ -1645,7 +1664,7 @@ function partsHtml(f) {
   f.parts.forEach((pt, i) => {
     const n = haveOf(f, pt), nm = pt.name + (pt.color ? '（' + pt.color + '）' : '');
     h += '<li>' + thumbHtml(pt.img, 'thumb sm', true) + '<div><div class="nm">' + esc(pt.name) + '</div><div class="sub">' +
-      (pt.color ? esc(pt.color) + '・' : '') + esc(pt.num) + (pt.qty > 1 ? '・要 ' + pt.qty + ' 個' : '') + '</div></div>' +
+      (pt.color ? esc(pt.color) + '・' : '') + esc(pt.num) + (pt.qty > 1 ? '・<span style="white-space:nowrap">要 ' + pt.qty + ' 個</span>' : '') + '</div></div>' +
       '<button class="cnt' + (n >= pt.qty ? ' done' : '') + '" type="button" data-act="part-have" data-i="' + i + '" aria-label="' + esc(nm) + '：已有 ' + n + ' 個，需要 ' + pt.qty + ' 個。' +
       (n >= pt.qty ? '按一下歸零' : '按一下加 1 個') + '">' + n + '／' + pt.qty + '</button></li>';
   });
@@ -1733,6 +1752,7 @@ function redrawDetail(sel) {
 // 網址是 #find=編號：手機的返回鍵可以回到上一筆，也可以直接把網址傳給別人
 const findSeen = Object.create(null);      // 這一頁查過的編號 → 查到的那一款（別名、少打結尾的都記）
 let parked = null;           // 查編號的時候，原本的掃描結果先收在這裡；回到掃描頁再放回去
+let rowNext = false;         // 從收藏的一筆按「看完整資料」過來：那一頁最後給的是「回到收藏」
 let findSeq = 0;
 function dropParked() {
   if (parked && parked.url && !parked.fromHistory) URL.revokeObjectURL(parked.url);
@@ -1834,7 +1854,7 @@ function startFind(q) {
     c.backY = 0;
     lookUpTw(c);
     if (view !== 'scan') return;
-    announce(c.error ? '這次沒查成功。' + c.error : top ? '查到 ' + top.id + '：' + top.name : !q ? '請輸入編號' : !KEY_OK.test(q) ? q + ' 不是編號' : '目錄裡找不到 ' + q + (c.near.length ? '，有 ' + c.near.length + ' 款編號開頭一樣' : ''));
+    announce(c.error ? '這次沒查成功。' + c.error : top ? '查到 ' + top.id + '：' + top.name : !q ? '請輸入編號' : !KEY_OK.test(q) ? q + ' 不是編號' : '目錄裡找不到 ' + q + (c.near.length ? '，有 ' + (c.near.length + (c.nearMore || 0)) + ' 款編號開頭一樣' : ''));
   });
 }
 // 網址變成 #find=… 的時候：同一筆還在就不動，不然把掃描結果收起來、開始查
@@ -1843,7 +1863,7 @@ function enterFind(raw) {
   $('#findQ').value = q;
   if (current && current.typed && current.query === q && current.status !== 'error') { if (current.status === 'done') findCanon(current, q); return; }
   if (current && !current.typed) {
-    if (current.status === 'done') { dropParked(); parked = current; current = null; clearTimeout(modeTimer); }
+    if (current.status === 'done') { dropParked(); parked = current; parked.leftY = $('#view-scan').hidden ? 0 : Math.round(window.scrollY); current = null; clearTimeout(modeTimer); }      // 離開時捲到哪裡：按「回到剛才的掃描結果」回到原處
     else dropCurrent();                                // 辨識到一半或沒掃成功的不留
   }
   startFind(q);
@@ -1863,7 +1883,8 @@ function leaveFind() {
   } else $('#shotImg').removeAttribute('src');
 }
 function findTail() {
-  return '<div class="actions"><a class="btn" href="#scan">' + (parked ? '回到剛才的掃描結果' : '回到掃描') + '</a></div>';
+  if (current && current.viaRow) return '<div class="actions"><button class="btn" type="button" data-act="row-back">回到收藏</button></div>';      // 從收藏的一筆點過來的
+  return '<div class="actions"><a class="btn" href="#scan"' + (parked ? ' data-resume="1"' : '') + '>' + (parked ? '回到剛才的掃描結果' : '回到掃描') + '</a></div>';
 }
 // 編號查詢的結果裡，卡片以外的幾種畫面：查詢中、讀不到、查不到
 function findHtml(c) {
@@ -1903,7 +1924,9 @@ function ownedRow(it) {
   const exact = collection.find(x => x.key === it.type + ':' + it.id);
   if (exact || (it.type !== 'fig' && it.type !== 'set')) return exact || null;
   const id = it.id.toLowerCase(), ids = it.type === 'fig' ? figIds(id) : setIds(id).concat(id.replace(/-1$/, ''));
-  return collection.find(x => x.type === it.type && ids.indexOf(x.id.toLowerCase()) >= 0) || null;
+  // 兩種寫法在目錄裡各是一款的不算同一款
+  const K = KINDS[it.type].known, me = K[id];
+  return collection.find(x => { const xi = x.id.toLowerCase(), f = K[xi]; return x.type === it.type && ids.indexOf(xi) >= 0 && !(me && f && f.id !== me.id); }) || null;
 }
 function owned(it) { const r = ownedRow(it); return r ? r.qty : 0; }
 
@@ -2014,7 +2037,7 @@ function drawResults() {
     '<button class="btn primary" type="button" data-act="add" data-i="0">' + (n ? '再加 1 個（已有 ' + n + '）' : '加入收藏') + '</button>' +
     (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">' + (catKind(top) ? '到 BrickLink 看 ↗' : '看詳細資料 ↗') + '</a>' : '') +
     (n ? '<button class="btn" type="button" data-act="edit" data-key="' + esc(ownedRow(top).key) + '">填單價、新舊與備註</button>' : '') +
-    '</div>' + (close ? '<p class="note close-note"><span>第二名的分數很接近（' + esc(next.id) + '），常見於同一個角色的不同版本。</span>' +
+    '</div>' + (close ? '<p class="note close-note"><span>第二名的分數很接近（' + esc(next.id) + '），' + (top.type === 'fig' && next.type === 'fig' ? '常見於同一個角色的不同版本' : '兩款可能長得很像') + '。</span>' +
       '<button class="btn small" type="button" data-act="to-alts">對照圖片</button></p>' : '') + twHtml(c, top) + mk[0] + colorsHtml(c, top) + detailHtml(c, top) + mk[1] + '</article>';
   if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。' + (live ? '可以試試：' : '') + '</p>' + tips;
   if (c.items.length > 1) {
@@ -2171,10 +2194,12 @@ function openEdit(key) {
     slot.innerHTML = f ? '<button class="btn" type="button" data-act="info-row" data-id="' + esc(f.id) + '">' + (settings.tw ? '看完整資料與開價' : '看完整資料') + '</button>'
       : '<span class="help">' + (f === null ? '目錄裡沒有這一款的資料。' : '查詢目錄資料…') + '</span>';
   };
-  const look = () => {
+  // 目錄（data/meta.json）還在路上就打開視窗的：那一格先留著，之後按鈕出現時下面的欄位才不會在手指底下往下移
+  const wait = !!r && !catalog && metaBusy > 0 && (r.type === 'fig' || r.type === 'set');
+  const look = late => {
     const kind = r ? catKind(r) : '';
-    slot.hidden = !kind;
-    if (!kind) return;
+    slot.hidden = !kind && !wait;
+    if (!kind) { if (wait) slot.innerHTML = '<span class="help">' + (!late ? '查詢目錄資料…' : catalog ? '目錄裡沒有這一款的資料。' : '讀不到目錄資料，可能是網路不穩。') + '</span>'; return; }
     const key = r.id.toLowerCase(), known = KINDS[kind].known;
     fill(known[key] || undefined);                    // 已經讀過的直接出現；其餘（包含另一種寫法的編號）查完再換
     if (!known[key]) findEntry(kind, key).then(f => {
@@ -2183,7 +2208,7 @@ function openEdit(key) {
   };
   look();
   // 目錄（data/meta.json）還沒讀到就打開視窗的：讀到之後再補上這顆按鈕
-  if (r && !catalog) catalogReady.then(() => { if (catalog && editing && editing.key === k && $('#dlgItem').open) look(); });
+  if (r && !catalog) catalogReady.then(() => { if ((catalog || wait) && editing && editing.key === k && $('#dlgItem').open) look(true); });
   editing.snap = formSnap();
   openDialog($('#dlgItem'));
 }
@@ -2451,11 +2476,14 @@ function savedRow() { let st = null; try { st = history.state; } catch (e) {} re
 function savedScroll() { let st = null; try { st = history.state; } catch (e) {} return st && typeof st.y === 'number' && st.y > 0 && st.y < 1e7 ? st.y : 0; }
 document.addEventListener('click', e => {
   const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
-  if (a && !e.defaultPrevented) saveScroll();
+  if (a && !e.defaultPrevented) { saveScroll(); resumeY = a.dataset.resume && parked ? parked.leftY || 0 : 0; }      // 「回到剛才的掃描結果」回到離開時捲到的地方；其他站內連結照舊從最上面開始
 }, true);
+let resumeY = 0;
 function route() {
-  const fq = findHash(), v = fq != null ? 'scan' : (location.hash || '#scan').slice(1), y = savedScroll(), row = savedRow();
-  const next = own(VIEWS, v) ? v : 'scan';
+  const fq = findHash(), v = fq != null ? 'scan' : (location.hash || '#scan').slice(1), y = savedScroll() || (fq == null && v === 'scan' ? resumeY : 0), row = savedRow();
+  resumeY = 0;
+  const next = own(VIEWS, v) ? v : 'scan', viaRow = rowNext;
+  rowNext = false;
   if (next !== 'scan' || fq != null) {         // 離開掃描頁、或改成查編號，一定關相機，包含還在開啟途中的
     stopCamera(); cam.resume = false;
     if (stage.dataset.state === 'live') setStage('idle');
@@ -2465,6 +2493,7 @@ function route() {
   if (view === 'scan') {
     if (fq != null || (current && current.typed)) guardTaps();      // 整個畫面會換掉：手指連點的第二下不算
     if (fq != null) enterFind(fq); else leaveFind();
+    if (fq != null && viaRow && current && current.typed) current.viaRow = true;
   }
   Object.keys(VIEWS).forEach(k => {
     $('#view-' + k).hidden = k !== view;
@@ -2486,7 +2515,8 @@ const actions = {
   'cam-start': startCamera,
   'cam-flip': () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; startCamera(); },
   // 關掉相機回到一開始的畫面：編號查詢那一列會回來。畫面整個換掉，連點的第二下不算
-  'cam-stop': () => { guardTaps(); stopCamera(); cam.resume = false; setStage('idle'); focusIfLost('.stage-idle [data-act="cam-start"]'); },
+  // 這顆按鈕的位置正好是編號那一格回來的地方（那一格平常不擋點擊）：連點的第二下不能點進去把鍵盤叫出來，所以先讓它暫時不收點擊
+  'cam-stop': () => { guardTaps(); stopCamera(); cam.resume = false; setStage('idle'); holdFind('.stage-idle [data-act="cam-start"]'); },
   'pick': () => { const f = $('#file'); f.value = ''; f.click(); },
   'shoot': () => { const c = captureFrame(); if (c) { guardTaps(500); startScan(c); } else toast('相機還沒準備好，請再按一次。'); },
   'retake': () => {
@@ -2514,17 +2544,19 @@ const actions = {
   // 收藏裡的一筆：到這個編號的完整資料。視窗裡改過的東西先存起來，不能默默丟掉
   'info-row': el => {
     if (!editing || !editing.key) return;
-    const old = collection.find(x => x.key === editing.key);      // 別的分頁把這一筆移除了的話會找不到：沒改過就直接去查，不把它加回來
+    const k0 = editing.key, old = collection.find(x => x.key === k0);      // 別的分頁把這一筆移除了的話會找不到：沒改過就直接去查，不把它加回來
     let rowKey = old ? old.key : '', to = el.dataset.id || line($('#iId').value, 60);           // 按鈕出現時在目錄裡查到的那一筆（收藏裡寫 col02 的套組是 col02-1，不是人偶 col002）
     if (formSnap() !== editing.snap) {
       const r = saveItem(); if (!r) return;
       rowKey = r.key;
-      if (!old || r.key !== old.key) to = r.id;                   // 編號或類型改過了：照新的編號查
+      if (r.key !== k0) to = r.id;                                // 編號或類型改過了：照新的編號查
     }
     if ($('#dlgItem').open) $('#dlgItem').close();
     saveScroll(rowKey);
+    rowNext = view === 'collection';
     location.hash = '#find=' + encodeURIComponent(to.toLowerCase());
   },
+  'row-back': () => { guardTaps(); history.back(); },      // 上一頁就是收藏：回到那一筆（捲到原處、焦點在那一筆的按鈕上）
   'find-retry': () => { if (current && current.typed) { guardTaps(); startFind(current.query); renderScan(); focusIfLost('#resHead'); } },
   'copy': async el => {
     const v = el.dataset.v || '';

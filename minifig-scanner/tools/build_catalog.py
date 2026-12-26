@@ -46,7 +46,7 @@ IMG_BASE = 'https://cdn.rebrickable.com/media/'      # images are stored as the 
 BUCKET = 250                                         # figure numbers per file
 MIN_FIGS = 5000                                      # fewer than this means a source file changed shape
 MIN_SETS = 5000
-MIN_SET_BL = 3000                                    # sets with a BrickLink number in set_mappings (5,701 in 2026-12)
+MIN_SET_BL = 5000                                    # sets with a BrickLink number in set_mappings (5,701 in 2026-12)
 SET_FIGS_MAX = 100                                   # figures listed for one set
 KEY_OK = r'^[a-z0-9][a-z0-9._-]{0,39}$'              # the page asks only for numbers of this shape
 
@@ -178,9 +178,9 @@ def main():
         names, seen = [], set()
         while tid and tid in themes and tid not in seen:
             seen.add(tid)
-            names.append(themes[tid]['name'])
+            names.append(clean_name(themes[tid]['name'], 120))
             tid = themes[tid].get('parent_id', '')
-        return ' / '.join(reversed(names))[:120]
+        return ' / '.join(reversed(names))[:120].rstrip()
 
     cats = {r['id']: r['name'].lower() for r in t['part_categories']}
     colors = {r['id']: r['name'] for r in t['colors']}
@@ -306,7 +306,7 @@ def main():
         if kept[sn] in owner:
             shared.append('%s (%s is %s)' % (sn, kept[sn], owner[kept[sn]]))
         owner.setdefault(kept[sn], sn)
-    print('%d sets share their BrickLink number with another set and stay under their own number, e.g. %s' % (
+    print('%d sets share their BrickLink number with another set and stay under their own number unless another set holds it (next line), e.g. %s' % (
         len(shared), ', '.join(shared[:6])))
     # a BrickLink number of a set that is left out is never handed to another set: better not found than the wrong set
     gone = {b for sn, bls in set_bl.items() if sn not in kept for b in bls if re.search(r'-\d+$', b)}
@@ -408,7 +408,8 @@ def main():
 
     # every changed file is first written in full under a temporary name; only when all of them are there are they
     # put in place and the files that are no longer needed removed. A run that fails while writing changes nothing.
-    parts = []
+    parts, stale = [], []
+    meta_path = os.path.join(OUT_DIR, 'meta.json')
     try:
         for sub, files in (('fig', bodies), ('set', set_bodies)):
             out_dir = os.path.join(OUT_DIR, sub)
@@ -423,38 +424,39 @@ def main():
                     parts.append((path + '.part', path))
                     with open(path + '.part', 'w', encoding='utf-8') as f:
                         f.write(body)
+            stale += [os.path.join(out_dir, name) for name in os.listdir(out_dir) if name.endswith('.json') and name[:-5] not in files]
+        changed = len(parts) + len(stale)
+        meta = {}
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, encoding='utf-8') as f:
+                    meta = json.load(f)
+            except Exception:  # noqa: BLE001
+                meta = {}
+        if changed or meta.get('figs') != total or meta.get('sets') != total_sets or not meta.get('updated'):
+            # the date moves only when the contents did, so an unchanged day makes no commit. meta.json is written like the
+            # other files and put in place first: when a later step fails, the next run still finds files to change and
+            # writes the date again (the page reads meta.json first; half a file there would mean no catalogue at all)
+            meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'sets': total_sets, 'set_files': len(set_bodies),
+                    'updated': time.strftime('%Y-%m-%d', time.localtime())}
+            parts.insert(0, (meta_path + '.part', meta_path))
+            with open(meta_path + '.part', 'w', encoding='utf-8') as f:
+                json.dump(meta, f, ensure_ascii=False, sort_keys=True)
+        for tmp, path in parts:
+            os.replace(tmp, path)
     except BaseException:
-        for tmp, _ in parts:
+        for tmp, _ in parts:      # also when putting them in place stops half way: no file is left under its temporary name
             try:
                 os.remove(tmp)
             except OSError:
                 pass
         raise
-    for tmp, path in parts:
-        os.replace(tmp, path)
-    changed = len(parts)
-    for sub, files in (('fig', bodies), ('set', set_bodies)):
-        out_dir = os.path.join(OUT_DIR, sub)
-        for name in os.listdir(out_dir):
+    for path in stale:
+        os.remove(path)
+    for sub in ('', 'fig', 'set'):
+        for name in os.listdir(os.path.join(OUT_DIR, sub)):
             if name.endswith('.part'):      # left behind by a run that was killed
-                os.remove(os.path.join(out_dir, name))
-            elif name.endswith('.json') and name[:-5] not in files:
-                changed += 1
-                os.remove(os.path.join(out_dir, name))
-    meta_path = os.path.join(OUT_DIR, 'meta.json')
-    meta = {}
-    if os.path.exists(meta_path):
-        try:
-            with open(meta_path, encoding='utf-8') as f:
-                meta = json.load(f)
-        except Exception:  # noqa: BLE001
-            meta = {}
-    if changed or meta.get('figs') != total or meta.get('sets') != total_sets or not meta.get('updated'):
-        # the date moves only when the contents did, so an unchanged day makes no commit
-        meta = {'source': 'Rebrickable', 'figs': total, 'files': len(bodies), 'sets': total_sets, 'set_files': len(set_bodies),
-                'updated': time.strftime('%Y-%m-%d', time.localtime())}
-        with open(meta_path, 'w', encoding='utf-8') as f:
-            json.dump(meta, f, ensure_ascii=False, sort_keys=True)
+                os.remove(os.path.join(OUT_DIR, sub, name))
     print('wrote %d figures in %d files and %d sets in %d files (%d files changed)' % (total, len(bodies), total_sets, len(set_bodies), changed))
     return 0
 
