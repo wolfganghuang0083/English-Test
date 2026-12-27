@@ -1,7 +1,7 @@
 {
   "name": "積木人偶掃描器",
   "short_name": "人偶掃描",
-  "description": "用相機或照片辨識積木人偶、零件與套組，並管理收藏。",
+  "description": "搜尋積木人偶、套組與零件的目錄，用手機相機或照片辨識，並管理自己的收藏。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
